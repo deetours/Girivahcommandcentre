@@ -3,8 +3,10 @@
 import React, { useMemo, useState } from "react";
 import { inr } from "@/app/lib/command-centre/format";
 import {
+  convertLeadToBooking,
   createDemoLead,
   pushToast,
+  setHqSection,
   updateLead,
   useCommandCentre,
 } from "@/app/lib/command-centre/repository";
@@ -20,7 +22,7 @@ import { StatusBadge } from "../ui/Badge";
 import { CcIcon } from "../ui/CommandIcons";
 import { DataTable, type ColumnDef } from "../ui/DataTable";
 import { Drawer } from "../ui/Drawer";
-import { KpiCard, SectionHeader } from "../ui/KpiCard";
+import { Card, KpiCard, SectionHeader } from "../ui/KpiCard";
 import { Modal } from "../ui/Modal";
 
 const LEAD_STATUSES: LeadStatus[] = [
@@ -56,11 +58,9 @@ export function DemandDeskView() {
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
 
-  // Lost reason prompt
   const [lostModalLead, setLostModalLead] = useState<Lead | null>(null);
   const [lostReason, setLostReason] = useState<LostReason>("No availability");
 
-  // Create lead form
   const [customerName, setCustomerName] = useState("");
   const [destination, setDestination] = useState("Dalhousie");
   const [checkIn, setCheckIn] = useState("2027-01-15");
@@ -77,6 +77,16 @@ export function DemandDeskView() {
     [state.leads, selectedLeadId]
   );
 
+  const eligiblePartners = useMemo(() => {
+    if (!selectedLead) return [];
+    const dest = selectedLead.destination.toLowerCase();
+    return state.partners.filter(
+      (p) =>
+        p.destination.toLowerCase().includes(dest) ||
+        p.serviceArea.toLowerCase().includes(dest)
+    );
+  }, [selectedLead, state.partners]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return state.leads.filter((l) => {
@@ -90,11 +100,11 @@ export function DemandDeskView() {
     });
   }, [state.leads, search, statusFilter, sourceFilter]);
 
+  const lostLeads = state.leads.filter((l) => l.status === "Lost");
   const openPipeline = state.leads
     .filter((l) => l.status !== "Won" && l.status !== "Lost")
     .reduce((s, l) => s + l.estimatedValue, 0);
   const unassignedCount = state.leads.filter((l) => l.owner === "Unassigned").length;
-  const lostCount = state.leads.filter((l) => l.status === "Lost").length;
 
   const cols: ColumnDef<Lead>[] = [
     {
@@ -193,7 +203,7 @@ export function DemandDeskView() {
     <div className="space-y-6">
       <SectionHeader
         title="Demand desk"
-        subtitle="Enquiry pipeline, owner assignment, partner matching, and lost-lead capture"
+        subtitle="Enquiry pipeline, eligible partner matching, quotes, and lost-lead tracking"
         actions={
           <button
             type="button"
@@ -221,7 +231,11 @@ export function DemandDeskView() {
             ).length
           )}
         />
-        <KpiCard label="Lost leads tracked" value={String(lostCount)} />
+        <KpiCard
+          label="Lost leads value"
+          value={inr(lostLeads.reduce((s, l) => s + l.estimatedValue, 0))}
+          sub={`${lostLeads.length} lost enquiries`}
+        />
       </div>
 
       {/* Filter Bar */}
@@ -277,11 +291,45 @@ export function DemandDeskView() {
         selectedId={selectedLeadId}
       />
 
+      {/* Lost-Lead Analysis Summary */}
+      {lostLeads.length > 0 ? (
+        <Card
+          title="Lost-lead analysis"
+          subtitle="Reasons why enquiries did not convert (derived from Demand Desk)"
+        >
+          <div className="divide-y divide-line text-xs">
+            {lostLeads.map((l) => (
+              <div
+                key={l.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+              >
+                <div>
+                  <span className="font-mono font-semibold text-basalt">
+                    {l.reference}
+                  </span>{" "}
+                  · {l.customerName} ({l.destination} · {l.source})
+                </div>
+                <div className="flex items-center gap-2">
+                  <StatusBadge label={l.lostReason ?? "Other"} tone="red" />
+                  <span className="font-mono font-semibold text-basalt">
+                    {inr(l.estimatedValue)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
       {/* Lead Detail Drawer */}
       <Drawer
         open={Boolean(selectedLead)}
         onClose={() => setSelectedLeadId(null)}
-        title={selectedLead ? `${selectedLead.reference} · ${selectedLead.customerName}` : "Lead"}
+        title={
+          selectedLead
+            ? `${selectedLead.reference} · ${selectedLead.customerName}`
+            : "Lead"
+        }
         subtitle={selectedLead?.productInterest}
       >
         {selectedLead ? (
@@ -314,6 +362,48 @@ export function DemandDeskView() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Eligible Partner Matching */}
+            <div className="rounded-[8px] border border-line bg-canvas p-3 space-y-2">
+              <p className="font-semibold text-basalt">
+                Eligible Partners for {selectedLead.destination}
+              </p>
+              {eligiblePartners.length === 0 ? (
+                <p className="text-muted">
+                  No destination-matched partners found in directory.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {eligiblePartners.map((ep) => (
+                    <div
+                      key={ep.id}
+                      className="flex items-center justify-between gap-2 rounded bg-surface px-2.5 py-1.5 border border-line"
+                    >
+                      <div>
+                        <p className="font-medium text-basalt">{ep.name}</p>
+                        <p className="text-[10px] text-muted">
+                          {ep.category} · {ep.verificationStatus}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateLead(selectedLead.id, {
+                            partnerId: ep.id,
+                            partnerName: ep.name,
+                            status: "Matched",
+                          });
+                          pushToast(`Matched ${selectedLead.reference} with ${ep.name}.`, "success");
+                        }}
+                        className="rounded border border-line bg-canvas px-2 py-1 text-[11px] font-medium hover:bg-line/50 cursor-pointer"
+                      >
+                        Match
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -366,6 +456,22 @@ export function DemandDeskView() {
                 </select>
               </div>
             </div>
+
+            {selectedLead.status !== "Won" && selectedLead.status !== "Lost" ? (
+              <div className="pt-2 border-t border-line flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    convertLeadToBooking(selectedLead.id);
+                    setSelectedLeadId(null);
+                    setHqSection("booking-operations");
+                  }}
+                  className="rounded-[8px] bg-basalt px-4 py-2 text-xs font-medium text-surface cursor-pointer"
+                >
+                  Convert to Booking →
+                </button>
+              </div>
+            ) : null}
 
             <div className="rounded-[8px] border border-line bg-canvas p-3 space-y-1">
               <p className="font-semibold text-basalt">Notes & Activity</p>

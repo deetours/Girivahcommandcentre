@@ -5,22 +5,28 @@ import { inr } from "@/app/lib/command-centre/format";
 import {
   pushToast,
   registerDemoPartner,
+  togglePartnerChecklistItem,
   updatePartnerStatus,
+  updatePartnerSubscription,
   useCommandCentre,
 } from "@/app/lib/command-centre/repository";
 import type {
   Partner,
   PartnerCategory,
   PartnerStatus,
+  SubscriptionPlan,
 } from "@/app/lib/command-centre/types";
-import { StatusBadge } from "../ui/Badge";
+import { DemoTag, StatusBadge } from "../ui/Badge";
 import { CcIcon } from "../ui/CommandIcons";
 import { DataTable, type ColumnDef } from "../ui/DataTable";
 import { Drawer } from "../ui/Drawer";
-import { KpiCard, SectionHeader } from "../ui/KpiCard";
+import { Card, KpiCard, SectionHeader } from "../ui/KpiCard";
 import { Modal } from "../ui/Modal";
 
 const PARTNER_STATUSES: PartnerStatus[] = [
+  "Identified",
+  "Contacted",
+  "Interested",
   "Application received",
   "Under review",
   "Documents pending",
@@ -29,6 +35,13 @@ const PARTNER_STATUSES: PartnerStatus[] = [
   "Active",
   "Paused",
   "Rejected",
+];
+
+const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
+  "Network Partner (₹0/mo · 10% comm)",
+  "Nestyo Pro (₹2,500/mo)",
+  "Trailo Operator (₹1,800/mo)",
+  "Rido Fleet (₹1,200/mo)",
 ];
 
 export function SupplyDeskView() {
@@ -45,6 +58,9 @@ export function SupplyDeskView() {
   const [serviceArea, setServiceArea] = useState("");
   const [contactOwner, setContactOwner] = useState("");
   const [phone, setPhone] = useState("");
+  const [subscriptionPlan, setSubscriptionPlan] = useState<SubscriptionPlan>(
+    "Network Partner (₹0/mo · 10% comm)"
+  );
 
   const selected = useMemo(
     () => state.partners.find((p) => p.id === selectedId) ?? null,
@@ -62,6 +78,29 @@ export function SupplyDeskView() {
       return true;
     });
   }, [state.partners, search, ecoFilter]);
+
+  const pipelineFunnel = useMemo(() => {
+    const liveApps = state.partners.filter(
+      (p) =>
+        p.status === "Application received" ||
+        p.status === "Under review" ||
+        p.status === "Documents pending"
+    ).length;
+    const liveVerified = state.partners.filter(
+      (p) => p.verificationStatus === "Verified"
+    ).length;
+    const liveActive = state.partners.filter(
+      (p) => p.status === "Active"
+    ).length;
+    return [
+      { stage: "Identified", count: 120, note: "Illustrative outreach" },
+      { stage: "Contacted", count: 84, note: "Illustrative outreach" },
+      { stage: "Interested", count: 46, note: "Illustrative outreach" },
+      { stage: "Applications / Review", count: liveApps, note: "Live demo records" },
+      { stage: "Verified", count: liveVerified, note: "Live demo records" },
+      { stage: "Activated", count: liveActive, note: "Live demo records" },
+    ];
+  }, [state.partners]);
 
   const cols: ColumnDef<Partner>[] = [
     {
@@ -87,24 +126,21 @@ export function SupplyDeskView() {
       ),
     },
     {
+      key: "plan",
+      header: "Commercial Plan",
+      render: (p) => (
+        <span className="text-[11px] text-basalt">{p.subscriptionPlan}</span>
+      ),
+    },
+    {
       key: "status",
-      header: "Onboarding Status",
+      header: "Pipeline Stage",
       render: (p) => <StatusBadge label={p.status} />,
     },
     {
       key: "verify",
       header: "Verification",
       render: (p) => <StatusBadge label={p.verificationStatus} />,
-    },
-    {
-      key: "perf",
-      header: "Response / Bookings",
-      render: (p) => (
-        <div>
-          <p className="text-basalt">{p.avgResponseTime}</p>
-          <p className="text-[11px] text-muted">{p.bookingsCount} bookings</p>
-        </div>
-      ),
     },
     {
       key: "rev",
@@ -132,6 +168,7 @@ export function SupplyDeskView() {
       serviceArea: serviceArea || destination,
       contactOwner,
       phone: phone || "+91 98160 00999",
+      subscriptionPlan,
     });
     setName("");
     setServiceArea("");
@@ -143,8 +180,8 @@ export function SupplyDeskView() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Supply desk"
-        subtitle="Partner directory, onboarding verification, and ecosystem capacity"
+        title="Supply desk & Partner Acquisition"
+        subtitle="Partner CRM, acquisition pipeline, document verification, and commercial agreements"
         actions={
           <button
             type="button"
@@ -157,8 +194,30 @@ export function SupplyDeskView() {
         }
       />
 
+      {/* Girivah Partner Acquisition Pipeline */}
+      <Card
+        title="Girivah Partner Acquisition Pipeline"
+        subtitle="From initial outreach to verified, active supply"
+        action={<DemoTag label="PIPELINE" />}
+      >
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {pipelineFunnel.map((item) => (
+            <div
+              key={item.stage}
+              className="rounded-[8px] border border-line bg-canvas p-3"
+            >
+              <p className="text-[11px] font-medium text-muted">{item.stage}</p>
+              <p className="mt-1 font-mono text-xl font-semibold text-basalt">
+                {item.count}
+              </p>
+              <p className="mt-0.5 text-[10px] text-muted">{item.note}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard label="Total partners" value={String(state.partners.length)} />
+        <KpiCard label="Directory partners" value={String(state.partners.length)} />
         <KpiCard
           label="Verified active"
           value={String(
@@ -209,22 +268,96 @@ export function SupplyDeskView() {
         selectedId={selectedId}
       />
 
+      {/* Partner Onboarding & CRM Drawer */}
       <Drawer
         open={Boolean(selected)}
         onClose={() => setSelectedId(null)}
         title={selected?.name ?? "Partner"}
-        subtitle={selected ? `${selected.category} · ${selected.destination}` : undefined}
+        subtitle={
+          selected
+            ? `${selected.category} · ${selected.destination} · ${selected.contactOwner}`
+            : undefined
+        }
       >
         {selected ? (
           <div className="space-y-5 text-xs">
             <div className="flex flex-wrap gap-2">
               <StatusBadge label={selected.status} />
               <StatusBadge label={selected.verificationStatus} />
+              <StatusBadge label={selected.operatingStatus} />
+            </div>
+
+            {/* Onboarding Verification Checklist */}
+            <div className="rounded-[8px] border border-line bg-canvas p-3 space-y-2">
+              <p className="font-semibold text-basalt">
+                Verification & Document Checklist
+              </p>
+              {(selected.onboardingChecklist ?? []).map((item) => (
+                <label
+                  key={item.id}
+                  className="flex items-center gap-2.5 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={item.done}
+                    onChange={() =>
+                      togglePartnerChecklistItem(selected.id, item.id)
+                    }
+                    className="h-4 w-4 accent-basalt cursor-pointer"
+                  />
+                  <span className={item.done ? "line-through text-muted" : "text-basalt"}>
+                    {item.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            {/* Commercial Plan & Agreement */}
+            <div className="space-y-2">
+              <label
+                htmlFor="pt-plan-select"
+                className="block font-semibold text-basalt"
+              >
+                Subscription & Commercial Plan
+              </label>
+              <select
+                id="pt-plan-select"
+                value={selected.subscriptionPlan}
+                onChange={(e) =>
+                  updatePartnerSubscription(
+                    selected.id,
+                    e.target.value as SubscriptionPlan,
+                    selected.hasNetworkAgreement
+                  )
+                }
+                className="w-full rounded-[8px] border border-line bg-canvas px-3 py-2 text-xs"
+              >
+                {SUBSCRIPTION_PLANS.map((pl) => (
+                  <option key={pl} value={pl}>
+                    {pl}
+                  </option>
+                ))}
+              </select>
+              <label className="inline-flex items-center gap-2 text-basalt cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={selected.hasNetworkAgreement}
+                  onChange={(e) =>
+                    updatePartnerSubscription(
+                      selected.id,
+                      selected.subscriptionPlan,
+                      e.target.checked
+                    )
+                  }
+                  className="h-4 w-4 accent-basalt"
+                />
+                <span>10% Network Commission Agreement Active</span>
+              </label>
             </div>
 
             <div>
               <p className="font-semibold text-basalt mb-1.5">
-                Review & Update Application Status
+                Update Pipeline & Verification Stage
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {PARTNER_STATUSES.map((st) => (
@@ -242,15 +375,6 @@ export function SupplyDeskView() {
                   </button>
                 ))}
               </div>
-            </div>
-
-            <div className="rounded-[8px] border border-line bg-canvas p-3 space-y-1">
-              <p className="font-semibold text-basalt">Outstanding Tasks</p>
-              {selected.outstandingTasks.map((t, i) => (
-                <p key={i} className="text-muted">
-                  • {t}
-                </p>
-              ))}
             </div>
 
             <div className="rounded-[8px] border border-line bg-canvas p-3 space-y-1">
@@ -325,6 +449,25 @@ export function SupplyDeskView() {
                 <option value="Marketplace">Marketplace</option>
               </select>
             </div>
+          </div>
+          <div>
+            <label htmlFor="pt-plan" className="block font-medium text-basalt mb-1">
+              Commercial / Subscription Model
+            </label>
+            <select
+              id="pt-plan"
+              value={subscriptionPlan}
+              onChange={(e) =>
+                setSubscriptionPlan(e.target.value as SubscriptionPlan)
+              }
+              className="w-full rounded-[8px] border border-line bg-canvas px-2 py-2"
+            >
+              {SUBSCRIPTION_PLANS.map((pl) => (
+                <option key={pl} value={pl}>
+                  {pl}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>

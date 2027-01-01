@@ -22,8 +22,10 @@ import type {
   ProductCategory,
   ChannelName,
   RoomType,
+  SubscriptionPlan,
   ToastMessage,
   TravellerSectionId,
+  TrustCase,
   WorkspaceMode,
 } from "./types";
 
@@ -76,9 +78,25 @@ function ensureInit() {
       const parsed = JSON.parse(raw) as Partial<CommandCentreState>;
       const fresh = buildInitialCommandCentreState();
       if (parsed && Array.isArray(parsed.leads) && Array.isArray(parsed.bookings)) {
+        const normalizedPartners = Array.isArray(parsed.partners)
+          ? parsed.partners.map((p) => ({
+              ...p,
+              subscriptionPlan:
+                p.subscriptionPlan ?? "Network Partner (₹0/mo · 10% comm)",
+              onboardingChecklist: Array.isArray(p.onboardingChecklist)
+                ? p.onboardingChecklist
+                : [
+                    { id: "oc-1", label: "Business & contact details verified", done: p.verificationStatus === "Verified" },
+                    { id: "oc-2", label: "Required documents & ID collected", done: p.verificationStatus === "Verified" },
+                    { id: "oc-3", label: "Commission / subscription agreement signed", done: p.hasNetworkAgreement },
+                  ],
+            }))
+          : fresh.partners;
+
         state = {
           ...fresh,
           ...parsed,
+          partners: normalizedPartners,
           toasts: [],
         };
         return;
@@ -323,6 +341,7 @@ export function registerDemoPartner(input: {
   serviceArea: string;
   contactOwner: string;
   phone: string;
+  subscriptionPlan?: SubscriptionPlan;
 }): Partner {
   ensureInit();
   const partner: Partner = {
@@ -335,6 +354,8 @@ export function registerDemoPartner(input: {
     status: "Application received",
     verificationStatus: "Pending Review",
     operatingStatus: "Operating",
+    subscriptionPlan:
+      input.subscriptionPlan ?? "Network Partner (₹0/mo · 10% comm)",
     contactOwner: input.contactOwner.trim(),
     phone: input.phone.trim(),
     avgResponseTime: "—",
@@ -342,6 +363,11 @@ export function registerDemoPartner(input: {
     revenue: 0,
     commissionRate: 10,
     hasNetworkAgreement: false,
+    onboardingChecklist: [
+      { id: "oc-1", label: "Business & contact details verified", done: false },
+      { id: "oc-2", label: "Required documents & ID collected", done: false },
+      { id: "oc-3", label: "Commission / subscription agreement signed", done: false },
+    ],
     outstandingTasks: ["Review partner registration & documents"],
     activityHistory: ["2027-01-01: Application received via Supply Desk demo"],
     isSample: true,
@@ -349,6 +375,48 @@ export function registerDemoPartner(input: {
   commit({ ...state, partners: [partner, ...state.partners] });
   pushToast(`${partner.name} registered as unverified application.`, "success");
   return partner;
+}
+
+export function togglePartnerChecklistItem(partnerId: string, itemId: string) {
+  ensureInit();
+  commit({
+    ...state,
+    partners: state.partners.map((p) =>
+      p.id === partnerId
+        ? {
+            ...p,
+            onboardingChecklist: p.onboardingChecklist.map((c) =>
+              c.id === itemId ? { ...c, done: !c.done } : c
+            ),
+          }
+        : p
+    ),
+  });
+}
+
+export function updatePartnerSubscription(
+  partnerId: string,
+  subscriptionPlan: SubscriptionPlan,
+  hasNetworkAgreement: boolean
+) {
+  ensureInit();
+  commit({
+    ...state,
+    partners: state.partners.map((p) =>
+      p.id === partnerId
+        ? {
+            ...p,
+            subscriptionPlan,
+            hasNetworkAgreement,
+            activityHistory: [
+              `2027-01-01: Commercial plan set to ${subscriptionPlan}`,
+              ...p.activityHistory,
+            ],
+          }
+        : p
+    ),
+  });
+  pushToast("Partner commercial agreement updated.", "info");
 }
 
 export function updatePartnerStatus(id: string, status: PartnerStatus) {
@@ -619,6 +687,101 @@ export function updatePartnerProfile(
     ),
   });
   pushToast("Partner business profile updated locally.", "success");
+}
+
+export function convertLeadToBooking(leadId: string): {
+  ok: boolean;
+  error?: string;
+  booking?: Booking;
+} {
+  ensureInit();
+  const lead = state.leads.find((l) => l.id === leadId);
+  if (!lead) return { ok: false, error: "Lead not found." };
+  const partner =
+    state.partners.find((p) => p.id === lead.partnerId) ?? state.partners[0];
+  const booking: Booking = {
+    id: makeId("bk"),
+    reference: `BK-${2050 + state.bookings.length}`,
+    customerId: lead.customerId,
+    customerName: lead.customerName,
+    partnerId: partner.id,
+    supplierName: partner.name,
+    productName: lead.productInterest,
+    category: lead.category === "Package" ? "Nestyo" : lead.category,
+    checkIn: lead.checkIn,
+    checkOut: lead.checkOut,
+    value: lead.estimatedValue,
+    paymentStatus: "Unpaid",
+    supplierStatus: "Pending Supplier",
+    fulfilmentStatus: "Awaiting supplier",
+    source: lead.source,
+    owner: lead.owner,
+    nextAction: "Confirm supplier availability & collect deposit",
+    isNetworkGenerated: true,
+    isSample: true,
+  };
+  commit({
+    ...state,
+    bookings: [booking, ...state.bookings],
+    leads: state.leads.map((l) =>
+      l.id === leadId
+        ? {
+            ...l,
+            status: "Won",
+            partnerId: partner.id,
+            partnerName: partner.name,
+            lastActivity: `Converted to ${booking.reference}`,
+          }
+        : l
+    ),
+  });
+  pushToast(
+    `Lead ${lead.reference} converted to Booking ${booking.reference}.`,
+    "success"
+  );
+  return { ok: true, booking };
+}
+
+export function updateTrustCaseStatus(
+  id: string,
+  status: TrustCase["status"]
+) {
+  ensureInit();
+  commit({
+    ...state,
+    trustCases: state.trustCases.map((tc) =>
+      tc.id === id ? { ...tc, status } : tc
+    ),
+  });
+  pushToast(`Quality case updated to ${status}.`, "info");
+}
+
+export function createDemoCampaign(input: {
+  name: string;
+  destination: string;
+  product: string;
+  channel: ChannelName;
+  budget: number;
+  owner: string;
+}) {
+  ensureInit();
+  const campaign = {
+    id: makeId("cmp"),
+    name: input.name.trim(),
+    destination: input.destination.trim(),
+    product: input.product.trim(),
+    channel: input.channel,
+    status: "Active" as const,
+    budget: input.budget,
+    leads: 0,
+    qualifiedLeads: 0,
+    bookings: 0,
+    bookingValue: 0,
+    owner: input.owner.trim() || "Priya (HQ)",
+    nextAction: "Launch creative & track initial enquiries",
+  };
+  commit({ ...state, campaigns: [campaign, ...state.campaigns] });
+  pushToast(`Campaign "${campaign.name}" added to Growth Desk.`, "success");
 }
 
 export function resetCommandCentreDemo() {

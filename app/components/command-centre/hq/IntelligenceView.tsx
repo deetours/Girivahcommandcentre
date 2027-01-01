@@ -1,22 +1,56 @@
 "use client";
 
 import React from "react";
+import { inr } from "@/app/lib/command-centre/format";
 import {
   setHqSection,
   useCommandCentre,
 } from "@/app/lib/command-centre/repository";
 import { DemoTag } from "../ui/Badge";
-import { Card, SectionHeader } from "../ui/KpiCard";
+import { Card, KpiCard, SectionHeader } from "../ui/KpiCard";
 
 export function IntelligenceView() {
   const state = useCommandCentre();
+  const unassigned = state.leads.filter((l) => l.owner === "Unassigned").length;
+  const lost = state.leads.filter((l) => l.status === "Lost");
+  const lostValue = lost.reduce((s, l) => s + l.estimatedValue, 0);
+  const openTrips = state.trips.filter(
+    (t) => t.dispatchStatus === "Awaiting Dispatch"
+  ).length;
 
   return (
     <div className="space-y-6">
       <SectionHeader
         title="Intelligence & recommendations"
-        subtitle="Illustrative operational insights — unmet demand, response SLA gaps, and cross-sell opportunities"
+        subtitle="Live demo indicators + illustrative regional demand insights"
       />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiCard
+          label="Unassigned leads"
+          value={String(unassigned)}
+          tone={unassigned > 0 ? "warn" : "default"}
+          onClick={() => setHqSection("demand-desk")}
+        />
+        <KpiCard
+          label="Lost pipeline value"
+          value={inr(lostValue)}
+          sub={`${lost.length} lost leads`}
+          onClick={() => setHqSection("demand-desk")}
+        />
+        <KpiCard
+          label="Transfers awaiting dispatch"
+          value={String(openTrips)}
+          onClick={() => setHqSection("rido")}
+        />
+        <KpiCard
+          label="Partners pending docs"
+          value={String(
+            state.partners.filter((p) => p.verificationStatus !== "Verified").length
+          )}
+          onClick={() => setHqSection("supply-desk")}
+        />
+      </div>
 
       <div className="grid grid-cols-1 gap-4">
         {state.insights.map((ins) => (

@@ -1,7 +1,11 @@
 "use client";
 
 import React from "react";
-import { useCommandCentre } from "@/app/lib/command-centre/repository";
+import {
+  updateTrustCaseStatus,
+  useCommandCentre,
+} from "@/app/lib/command-centre/repository";
+import type { TrustCase } from "@/app/lib/command-centre/types";
 import { DemoTag, StatusBadge } from "../ui/Badge";
 import { Card, SectionHeader } from "../ui/KpiCard";
 
@@ -32,10 +36,27 @@ export function TrustQualityView() {
                 <p className="text-muted">
                   Category: {tc.category} · Owner: {tc.owner}
                 </p>
+                <p className="text-basalt pt-1">
+                  Next: <span className="font-medium">{tc.nextAction}</span>
+                </p>
               </div>
-              <div className="rounded-[8px] border border-line bg-canvas px-3 py-2 text-xs">
-                <span className="text-muted">Next: </span>
-                <span className="font-medium text-basalt">{tc.nextAction}</span>
+              <div className="flex items-center gap-1.5">
+                {(["Open", "In Review", "Resolved"] as TrustCase["status"][]).map(
+                  (st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => updateTrustCaseStatus(tc.id, st)}
+                      className={`rounded-[6px] border px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
+                        tc.status === st
+                          ? "border-basalt bg-basalt text-surface"
+                          : "border-line bg-canvas text-basalt"
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  )
+                )}
               </div>
             </div>
           </Card>

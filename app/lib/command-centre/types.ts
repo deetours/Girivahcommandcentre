@@ -163,6 +163,9 @@ export type PartnerCategory =
   | "Creator";
 
 export type PartnerStatus =
+  | "Identified"
+  | "Contacted"
+  | "Interested"
   | "Application received"
   | "Under review"
   | "Documents pending"
@@ -171,6 +174,12 @@ export type PartnerStatus =
   | "Active"
   | "Paused"
   | "Rejected";
+
+export type SubscriptionPlan =
+  | "Network Partner (₹0/mo · 10% comm)"
+  | "Nestyo Pro (₹2,500/mo)"
+  | "Trailo Operator (₹1,800/mo)"
+  | "Rido Fleet (₹1,200/mo)";
 
 export interface Partner {
   id: string;
@@ -182,6 +191,7 @@ export interface Partner {
   status: PartnerStatus;
   verificationStatus: "Verified" | "Pending Review" | "Docs Required";
   operatingStatus: "Operating" | "Seasonal" | "Paused";
+  subscriptionPlan: SubscriptionPlan;
   contactOwner: string;
   phone: string;
   avgResponseTime: string;
@@ -189,6 +199,7 @@ export interface Partner {
   revenue: number;
   commissionRate: number;
   hasNetworkAgreement: boolean;
+  onboardingChecklist: { id: string; label: string; done: boolean }[];
   outstandingTasks: string[];
   activityHistory: string[];
   isSample: true;

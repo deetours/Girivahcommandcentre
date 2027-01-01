@@ -49,11 +49,35 @@ const config: Config = {
           500: "#25D366",
           600: "#1FAF54",
         },
+        /* Girivah Command Centre tokens */
+        basalt: "#191C24",
+        limestone: "#E9E3D8",
+        mineral: {
+          DEFAULT: "#82AFC4",
+          dark: "#5A8BA3",
+          soft: "#EEF5F8",
+        },
+        oxidised: {
+          DEFAULT: "#B94E35",
+          soft: "#FAEEEB",
+        },
+        canvas: "#F5F5F2",
+        surface: "#FFFFFF",
+        line: "#E4E6E3",
+        muted: "#69717D",
+        ok: {
+          DEFAULT: "#35745F",
+          soft: "#EAF3EF",
+        },
+        warn: {
+          DEFAULT: "#A96325",
+          soft: "#FBF3EA",
+        },
       },
       fontFamily: {
         display: ["var(--font-fraunces)", "var(--font-tiro)", "serif"],
         hindi: ["var(--font-tiro)", "serif"],
-        sans: ["var(--font-archivo)", "var(--font-tiro)", "sans-serif"],
+        sans: ["var(--font-inter)", "var(--font-archivo)", "system-ui", "sans-serif"],
         mono: ["var(--font-plex-mono)", "monospace"],
       },
       maxWidth: {

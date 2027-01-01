@@ -5,179 +5,38 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    background-color: #F6F1E6;
-    color: #20261F;
-    -webkit-tap-highlight-color: rgba(179, 78, 34, 0.14);
+    background-color: #F5F5F2;
+    color: #191C24;
   }
 
   body {
-    background-color: #F6F1E6;
-    color: #20261F;
+    background-color: #F5F5F2;
+    color: #191C24;
     overflow-x: hidden;
   }
 
   *:focus-visible {
-    outline: 2px solid #B34E22;
+    outline: 2px solid #82AFC4;
     outline-offset: 2px;
   }
 
-  /* Custom palette scrollbars */
   ::-webkit-scrollbar {
-    width: 9px;
-    height: 9px;
+    width: 8px;
+    height: 8px;
   }
 
   ::-webkit-scrollbar-track {
-    background: #EFE7D4;
+    background: #F5F5F2;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #2A5038;
+    background: #C7CBC6;
     border-radius: 9999px;
-    border: 2px solid #EFE7D4;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #B34E22;
+    background: #69717D;
   }
-}
-
-.hairline {
-  border-color: rgba(32, 38, 31, 0.14);
-}
-
-.hairline-inverse {
-  border-color: rgba(246, 241, 230, 0.16);
-}
-
-/* Paper grain overlay (fixed, pointer-events: none, ~5% multiply) */
-.paper-grain {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 60;
-  opacity: 0.05;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-}
-
-/* Range slider styling with --fill percentage */
-input[type="range"].bh-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 6px;
-  border-radius: 9999px;
-  background: linear-gradient(
-    to right,
-    #1F3D2B 0%,
-    #1F3D2B var(--fill, 50%),
-    #E4D9C2 var(--fill, 50%),
-    #E4D9C2 100%
-  );
-  cursor: pointer;
-}
-
-input[type="range"].bh-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 9999px;
-  background: #B34E22;
-  border: 2px solid #FBF8F0;
-  box-shadow: 0 2px 6px rgba(32, 38, 31, 0.25);
-  cursor: pointer;
-  transition: transform 140ms cubic-bezier(0.22, 0.8, 0.3, 1);
-}
-
-input[type="range"].bh-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.08);
-}
-
-input[type="range"].bh-slider::-moz-range-thumb {
-  width: 22px;
-  height: 22px;
-  border-radius: 9999px;
-  background: #B34E22;
-  border: 2px solid #FBF8F0;
-  box-shadow: 0 2px 6px rgba(32, 38, 31, 0.25);
-  cursor: pointer;
-}
-
-/* Motion keyframes */
-@keyframes mistDriftA {
-  0% {
-    transform: translate3d(-2%, 0, 0);
-  }
-  100% {
-    transform: translate3d(3%, 0, 0);
-  }
-}
-
-@keyframes mistDriftB {
-  0% {
-    transform: translate3d(3%, 0, 0);
-  }
-  100% {
-    transform: translate3d(-2.5%, 0, 0);
-  }
-}
-
-@keyframes checkPop {
-  0% {
-    transform: scale(0.4);
-    opacity: 0;
-  }
-  65% {
-    transform: scale(1.12);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes rowFlash {
-  0% {
-    background-color: #F6EAD2;
-  }
-  100% {
-    background-color: transparent;
-  }
-}
-
-@keyframes heroRise {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.hero-stagger {
-  opacity: 0;
-  animation: heroRise 700ms cubic-bezier(0.22, 0.8, 0.3, 1) forwards;
-}
-
-.animate-mist-a {
-  animation: mistDriftA 26s ease-in-out infinite alternate;
-}
-
-.animate-mist-b {
-  animation: mistDriftB 34s ease-in-out infinite alternate;
-}
-
-.animate-check-pop {
-  animation: checkPop 450ms cubic-bezier(0.22, 0.8, 0.3, 1) forwards;
-}
-
-.animate-row-flash {
-  animation: rowFlash 1.4s ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -191,13 +50,5 @@ input[type="range"].bh-slider::-moz-range-thumb {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-
-  .animate-mist-a,
-  .animate-mist-b,
-  .hero-stagger {
-    animation: none !important;
-    transform: none !important;
-    opacity: 1 !important;
   }
 }

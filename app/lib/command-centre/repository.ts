@@ -1,0 +1,576 @@
+"use client";
+
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { checkRoomConflict } from "./availability";
+import { buildInitialCommandCentreState } from "./fixtures";
+import type {
+  AiAgent,
+  BlockedDate,
+  Booking,
+  CommandCentreState,
+  HqSectionId,
+  Lead,
+  LeadPriority,
+  LeadStatus,
+  LostReason,
+  Partner,
+  PartnerCategory,
+  PartnerPersonaType,
+  PartnerSectionId,
+  PartnerStatus,
+  PeriodKey,
+  ProductCategory,
+  ChannelName,
+  RoomType,
+  ToastMessage,
+  TravellerSectionId,
+  WorkspaceMode,
+} from "./types";
+
+/**
+ * Versioned localStorage key for Girivah Command Centre.
+ * Intentionally separate from `bh_p0_store_v1` so legacy Bird Heritage data is never overwritten.
+ */
+export const COMMAND_CENTRE_STORAGE_KEY = "girivah_command_centre_demo_v1";
+
+export interface CommandCentreRepository {
+  getState(): CommandCentreState;
+  resetDemo(): void;
+}
+
+const SERVER_SNAPSHOT: CommandCentreState = buildInitialCommandCentreState();
+
+let state: CommandCentreState = SERVER_SNAPSHOT;
+let initialized = false;
+const listeners = new Set<() => void>();
+const toastTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function makeId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function emit() {
+  listeners.forEach((l) => l());
+}
+
+function persist(next: CommandCentreState) {
+  if (typeof window === "undefined") return;
+  try {
+    const { toasts: _ignored, ...serializable } = next;
+    void _ignored;
+    window.localStorage.setItem(
+      COMMAND_CENTRE_STORAGE_KEY,
+      JSON.stringify(serializable)
+    );
+  } catch {
+    // Ignore storage quota errors in demo mode
+  }
+}
+
+function ensureInit() {
+  if (initialized || typeof window === "undefined") return;
+  initialized = true;
+  try {
+    const raw = window.localStorage.getItem(COMMAND_CENTRE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<CommandCentreState>;
+      const fresh = buildInitialCommandCentreState();
+      if (parsed && Array.isArray(parsed.leads) && Array.isArray(parsed.bookings)) {
+        state = {
+          ...fresh,
+          ...parsed,
+          toasts: [],
+        };
+        return;
+      }
+    }
+  } catch {
+    // Fallback to fresh fixtures
+  }
+  state = buildInitialCommandCentreState();
+  persist(state);
+}
+
+function subscribe(listener: () => void): () => void {
+  ensureInit();
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function getSnapshot(): CommandCentreState {
+  ensureInit();
+  return state;
+}
+
+function getServerSnapshot(): CommandCentreState {
+  return SERVER_SNAPSHOT;
+}
+
+export function useCommandCentre(): CommandCentreState {
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
+
+export function useMounted(): boolean {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted;
+}
+
+export function pushToast(
+  message: string,
+  tone: ToastMessage["tone"] = "info"
+) {
+  const id = makeId("toast");
+  state = { ...state, toasts: [...state.toasts, { id, tone, message }] };
+  emit();
+  const timer = setTimeout(() => dismissToast(id), 4000);
+  toastTimers.set(id, timer);
+}
+
+export function dismissToast(id: string) {
+  const t = toastTimers.get(id);
+  if (t) {
+    clearTimeout(t);
+    toastTimers.delete(id);
+  }
+  if (!state.toasts.some((x) => x.id === id)) return;
+  state = { ...state, toasts: state.toasts.filter((x) => x.id !== id) };
+  emit();
+}
+
+function commit(next: CommandCentreState) {
+  state = next;
+  persist(state);
+  emit();
+}
+
+/* Navigation & Workspace Switching (Demo-only, not auth) */
+export function setWorkspaceMode(mode: WorkspaceMode) {
+  ensureInit();
+  commit({ ...state, workspaceMode: mode });
+}
+
+export function setPartnerPersona(persona: PartnerPersonaType) {
+  ensureInit();
+  commit({ ...state, partnerPersona: persona });
+}
+
+export function setHqSection(section: HqSectionId) {
+  ensureInit();
+  commit({ ...state, workspaceMode: "hq", hqSection: section });
+}
+
+export function setPartnerSection(section: PartnerSectionId) {
+  ensureInit();
+  commit({ ...state, workspaceMode: "partner", partnerSection: section });
+}
+
+export function setTravellerSection(section: TravellerSectionId) {
+  ensureInit();
+  commit({ ...state, workspaceMode: "traveller", travellerSection: section });
+}
+
+export function setPeriod(period: PeriodKey) {
+  ensureInit();
+  commit({ ...state, period });
+}
+
+/* Action Queue */
+export function toggleActionItem(id: string) {
+  ensureInit();
+  commit({
+    ...state,
+    actionQueue: state.actionQueue.map((item) =>
+      item.id === id ? { ...item, completed: !item.completed } : item
+    ),
+  });
+}
+
+/* Demand Desk / Leads */
+export function createDemoLead(input: {
+  customerName: string;
+  destination: string;
+  checkIn: string;
+  checkOut: string;
+  travellers: number;
+  productInterest: string;
+  category: ProductCategory;
+  source: ChannelName;
+  estimatedValue: number;
+  priority: LeadPriority;
+  notes?: string;
+}): Lead {
+  ensureInit();
+  const num = 1050 + state.leads.length;
+  const lead: Lead = {
+    id: makeId("ld"),
+    reference: `LD-${num}`,
+    customerId: "cust-ananya",
+    customerName: input.customerName.trim(),
+    destination: input.destination.trim(),
+    requestedDates: `${input.checkIn} to ${input.checkOut}`,
+    checkIn: input.checkIn,
+    checkOut: input.checkOut,
+    travellers: input.travellers,
+    productInterest: input.productInterest.trim(),
+    category: input.category,
+    source: input.source,
+    estimatedValue: input.estimatedValue,
+    status: "New",
+    priority: input.priority,
+    owner: "Unassigned",
+    lastActivity: "Created in demo workspace",
+    nextFollowUp: "2027-01-02",
+    notes: input.notes?.trim() ?? "",
+    isSample: true,
+  };
+  commit({ ...state, leads: [lead, ...state.leads] });
+  pushToast(`Lead ${lead.reference} created in demo state.`, "success");
+  return lead;
+}
+
+export function updateLead(
+  id: string,
+  patch: Partial<
+    Pick<
+      Lead,
+      "status" | "owner" | "partnerId" | "partnerName" | "lostReason" | "notes" | "priority"
+    >
+  >
+) {
+  ensureInit();
+  commit({
+    ...state,
+    leads: state.leads.map((l) =>
+      l.id === id
+        ? {
+            ...l,
+            ...patch,
+            lastActivity: patch.status
+              ? `Status updated to ${patch.status}`
+              : patch.owner
+              ? `Assigned to ${patch.owner}`
+              : l.lastActivity,
+          }
+        : l
+    ),
+  });
+}
+
+/* Unified Inbox (Local Simulation) */
+export function addSimulatedReply(
+  conversationId: string,
+  body: string,
+  direction: "outbound" | "internal" = "outbound"
+) {
+  ensureInit();
+  if (!body.trim()) return;
+  const msg = {
+    id: makeId("msg"),
+    conversationId,
+    direction,
+    sender: direction === "internal" ? "Internal Note" : "Girivah Demo Operator",
+    body: body.trim(),
+    timestamp: "2027-01-01 (Local Sim)",
+    isSimulated: true,
+  };
+  commit({
+    ...state,
+    messages: [...state.messages, msg],
+    conversations: state.conversations.map((c) =>
+      c.id === conversationId
+        ? {
+            ...c,
+            lastMessageAt: "Just now (Sim)",
+            status: direction === "outbound" ? "Waiting Customer" : c.status,
+          }
+        : c
+    ),
+  });
+  pushToast(
+    direction === "internal"
+      ? "Internal note saved locally."
+      : "Local simulated reply recorded (no external message sent).",
+    "info"
+  );
+}
+
+export function updateConversation(
+  id: string,
+  patch: Partial<Pick<CommandCentreState["conversations"][number], "assignedOwner" | "status" | "aiState">>
+) {
+  ensureInit();
+  commit({
+    ...state,
+    conversations: state.conversations.map((c) =>
+      c.id === id ? { ...c, ...patch } : c
+    ),
+  });
+}
+
+/* Supply Desk / Partners */
+export function registerDemoPartner(input: {
+  name: string;
+  category: PartnerCategory;
+  ecosystem: Partner["ecosystem"];
+  destination: string;
+  serviceArea: string;
+  contactOwner: string;
+  phone: string;
+}): Partner {
+  ensureInit();
+  const partner: Partner = {
+    id: makeId("pt"),
+    name: input.name.trim(),
+    category: input.category,
+    ecosystem: input.ecosystem,
+    destination: input.destination.trim(),
+    serviceArea: input.serviceArea.trim(),
+    status: "Application received",
+    verificationStatus: "Pending Review",
+    operatingStatus: "Operating",
+    contactOwner: input.contactOwner.trim(),
+    phone: input.phone.trim(),
+    avgResponseTime: "—",
+    bookingsCount: 0,
+    revenue: 0,
+    commissionRate: 10,
+    hasNetworkAgreement: false,
+    outstandingTasks: ["Review partner registration & documents"],
+    activityHistory: ["2027-01-01: Application received via Supply Desk demo"],
+    isSample: true,
+  };
+  commit({ ...state, partners: [partner, ...state.partners] });
+  pushToast(`${partner.name} registered as unverified application.`, "success");
+  return partner;
+}
+
+export function updatePartnerStatus(id: string, status: PartnerStatus) {
+  ensureInit();
+  const verificationStatus =
+    status === "Approved" || status === "Active"
+      ? "Verified"
+      : status === "Documents pending"
+      ? "Docs Required"
+      : "Pending Review";
+
+  commit({
+    ...state,
+    partners: state.partners.map((p) =>
+      p.id === id
+        ? {
+            ...p,
+            status,
+            verificationStatus,
+            activityHistory: [
+              `2027-01-01: Status updated to ${status}`,
+              ...p.activityHistory,
+            ],
+          }
+        : p
+    ),
+  });
+  pushToast(`Partner status updated to ${status}.`, "info");
+}
+
+/* Bookings & Nestyo Room Availability */
+export function createDemoBooking(input: {
+  customerName: string;
+  partnerId: string;
+  productName: string;
+  category: ProductCategory;
+  roomId?: string;
+  propertyId?: string;
+  checkIn: string;
+  checkOut: string;
+  value: number;
+  source: ChannelName;
+}): { ok: boolean; error?: string; booking?: Booking } {
+  ensureInit();
+  if (input.propertyId && input.roomId) {
+    const conflict = checkRoomConflict({
+      propertyId: input.propertyId,
+      roomId: input.roomId,
+      checkIn: input.checkIn,
+      checkOut: input.checkOut,
+      bookings: state.bookings,
+      blockedDates: state.blockedDates,
+    });
+    if (conflict.hasConflict) {
+      return { ok: false, error: conflict.reason };
+    }
+  }
+
+  const partner = state.partners.find((p) => p.id === input.partnerId);
+  const booking: Booking = {
+    id: makeId("bk"),
+    reference: `BK-${2050 + state.bookings.length}`,
+    customerId: "cust-ananya",
+    customerName: input.customerName.trim(),
+    partnerId: input.partnerId,
+    supplierName: partner?.name ?? "Girivah Partner",
+    productName: input.productName.trim(),
+    category: input.category,
+    roomId: input.roomId,
+    propertyId: input.propertyId,
+    checkIn: input.checkIn,
+    checkOut: input.checkOut,
+    value: input.value,
+    paymentStatus: "Unpaid",
+    supplierStatus: "Pending Supplier",
+    fulfilmentStatus: "Awaiting supplier",
+    source: input.source,
+    owner: "Aarav (HQ)",
+    nextAction: "Await supplier confirmation",
+    isNetworkGenerated: true,
+    isSample: true,
+  };
+  commit({ ...state, bookings: [booking, ...state.bookings] });
+  pushToast(`Booking ${booking.reference} created.`, "success");
+  return { ok: true, booking };
+}
+
+export function updateBooking(
+  id: string,
+  patch: Partial<Pick<Booking, "paymentStatus" | "supplierStatus" | "fulfilmentStatus" | "nextAction">>
+) {
+  ensureInit();
+  commit({
+    ...state,
+    bookings: state.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+  });
+}
+
+export function upsertRoomType(room: RoomType) {
+  ensureInit();
+  const exists = state.rooms.some((r) => r.id === room.id);
+  const nextRooms = exists
+    ? state.rooms.map((r) => (r.id === room.id ? room : r))
+    : [...state.rooms, room];
+  commit({ ...state, rooms: nextRooms });
+  pushToast(`Room "${room.name}" saved in demo state.`, "success");
+}
+
+export function addBlockedDate(input: {
+  propertyId: string;
+  roomId: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+}): { ok: boolean; error?: string } {
+  ensureInit();
+  const conflict = checkRoomConflict({
+    propertyId: input.propertyId,
+    roomId: input.roomId,
+    checkIn: input.startDate,
+    checkOut: input.endDate,
+    bookings: state.bookings,
+    blockedDates: state.blockedDates,
+  });
+  if (conflict.hasConflict) {
+    return { ok: false, error: conflict.reason };
+  }
+  const block: BlockedDate = {
+    id: makeId("blk"),
+    ...input,
+  };
+  commit({ ...state, blockedDates: [block, ...state.blockedDates] });
+  pushToast("Blocked dates added.", "success");
+  return { ok: true };
+}
+
+export function removeBlockedDate(id: string) {
+  ensureInit();
+  commit({
+    ...state,
+    blockedDates: state.blockedDates.filter((b) => b.id !== id),
+  });
+  pushToast("Date block removed.", "info");
+}
+
+/* Trailo & Rido */
+export function bookDepartureSeat(departureId: string, guestName: string) {
+  ensureInit();
+  commit({
+    ...state,
+    departures: state.departures.map((d) =>
+      d.id === departureId && d.seatsBooked < d.capacity
+        ? {
+            ...d,
+            seatsBooked: d.seatsBooked + 1,
+            guestNames: [...d.guestNames, guestName.trim()],
+          }
+        : d
+    ),
+  });
+  pushToast(`Added ${guestName} to departure manifest.`, "success");
+}
+
+export function assignTripDriver(
+  tripId: string,
+  driverId: string,
+  vehicleId: string
+) {
+  ensureInit();
+  const driver = state.drivers.find((d) => d.id === driverId);
+  const vehicle = state.vehicles.find((v) => v.id === vehicleId);
+  commit({
+    ...state,
+    trips: state.trips.map((t) =>
+      t.id === tripId
+        ? {
+            ...t,
+            assignedDriverId: driver?.id,
+            assignedDriverName: driver?.name,
+            assignedVehicleId: vehicle?.id,
+            assignedVehicleLabel: vehicle?.model,
+            dispatchStatus: "Driver Assigned",
+          }
+        : t
+    ),
+  });
+  pushToast(`Assigned ${driver?.name ?? "driver"} locally (demo dispatch).`, "success");
+}
+
+/* Finance, AI, Traveller */
+export function markTransactionReviewed(id: string) {
+  ensureInit();
+  commit({
+    ...state,
+    transactions: state.transactions.map((t) =>
+      t.id === id ? { ...t, reviewedLocally: !t.reviewedLocally } : t
+    ),
+  });
+}
+
+export function toggleAgentStatus(id: string, status: AiAgent["status"]) {
+  ensureInit();
+  commit({
+    ...state,
+    agents: state.agents.map((a) => (a.id === id ? { ...a, status } : a)),
+  });
+}
+
+export function toggleTravellerTask(id: string) {
+  ensureInit();
+  commit({
+    ...state,
+    travellerTasks: state.travellerTasks.map((t) =>
+      t.id === id ? { ...t, completed: !t.completed } : t
+    ),
+  });
+}
+
+export function resetCommandCentreDemo() {
+  state = buildInitialCommandCentreState();
+  persist(state);
+  emit();
+  pushToast("Demo dataset reset to initial connected state.", "info");
+}
+
+export const localDemoRepository: CommandCentreRepository = {
+  getState: getSnapshot,
+  resetDemo: resetCommandCentreDemo,
+};
+
+export type { LostReason };

@@ -5,10 +5,12 @@ import { inr } from "@/app/lib/command-centre/format";
 import { pushToast, useCommandCentre } from "@/app/lib/command-centre/repository";
 import { StatusBadge } from "../ui/Badge";
 import { Card, SectionHeader } from "../ui/KpiCard";
+import { QuoteBuilderModal } from "../shared/QuoteBuilderModal";
 
 export function MarketplaceView() {
   const state = useCommandCentre();
   const [catFilter, setCatFilter] = useState("All");
+  const [quoteOpen, setQuoteOpen] = useState(false);
 
   const filtered =
     catFilter === "All"
@@ -50,7 +52,7 @@ export function MarketplaceView() {
             <div className="space-y-3 text-xs">
               <div className="flex items-baseline justify-between">
                 <span className="text-muted">{lst.capacityLabel}</span>
-                <span className="font-mono text-lg font-semibold text-basalt">
+                <span className="text-lg font-semibold tabular-nums text-basalt">
                   {inr(lst.price)}
                 </span>
               </div>
@@ -84,27 +86,40 @@ export function MarketplaceView() {
                 </ul>
               )}
 
-              <div className="flex items-center justify-between pt-2 border-t border-line">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
                 <span className="text-[11px] text-muted">
                   Reviewed: {lst.lastReviewed}
                 </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    pushToast(
-                      `Checked component inventory for "${lst.title}" (demo check).`,
-                      "info"
-                    )
-                  }
-                  className="rounded-[8px] border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-basalt hover:bg-line/50 cursor-pointer"
-                >
-                  Check demo availability
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      pushToast(
+                        `Checked component inventory for "${lst.title}" (demo check).`,
+                        "info"
+                      )
+                    }
+                    className="rounded-[8px] border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-basalt hover:bg-line/50 cursor-pointer"
+                  >
+                    Check demo availability
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuoteOpen(true)}
+                    className="rounded-[8px] bg-basalt px-3 py-1.5 text-xs font-medium text-surface hover:bg-basalt/90 cursor-pointer"
+                  >
+                    Build Package Quote
+                  </button>
+                </div>
               </div>
             </div>
           </Card>
         ))}
       </div>
+      <QuoteBuilderModal
+        open={quoteOpen}
+        onClose={() => setQuoteOpen(false)}
+      />
     </div>
   );
 }

@@ -545,6 +545,7 @@ export interface CommandCentreState {
   travellerTasks: TravellerTask[];
   housekeeping: HousekeepingUnit[];
   guestRequests: GuestServiceRequest[];
+  travellerMessages: { id: string; sender: string; body: string; timestamp: string }[];
   referrals: NetworkReferral[];
   savedListingIds: string[];
   toasts: ToastMessage[];

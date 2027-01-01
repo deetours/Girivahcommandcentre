@@ -106,6 +106,9 @@ function ensureInit() {
           guestRequests: Array.isArray(parsed.guestRequests)
             ? parsed.guestRequests
             : fresh.guestRequests,
+          travellerMessages: Array.isArray(parsed.travellerMessages)
+            ? parsed.travellerMessages
+            : fresh.travellerMessages,
           toasts: [],
         };
         return;
@@ -185,7 +188,7 @@ export function setWorkspaceMode(mode: WorkspaceMode) {
 
 export function setPartnerPersona(persona: PartnerPersonaType) {
   ensureInit();
-  commit({ ...state, partnerPersona: persona });
+  commit({ ...state, partnerPersona: persona, partnerSection: "today" });
 }
 
 export function setHqSection(section: HqSectionId) {
@@ -642,6 +645,22 @@ export function toggleTravellerTask(id: string) {
       t.id === id ? { ...t, completed: !t.completed } : t
     ),
   });
+}
+
+export function addTravellerSupportMessage(sender: string, body: string) {
+  ensureInit();
+  if (!body.trim()) return;
+  const msg = {
+    id: makeId("tm"),
+    sender,
+    body: body.trim(),
+    timestamp: "2027-01-01 (Demo)",
+  };
+  commit({
+    ...state,
+    travellerMessages: [...(state.travellerMessages ?? []), msg],
+  });
+  pushToast("Support message saved locally.", "info");
 }
 
 export function toggleSavedListing(listingId: string) {

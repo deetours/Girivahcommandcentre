@@ -1302,6 +1302,14 @@ export function buildInitialCommandCentreState(): CommandCentreState {
         createdAt: "2027-01-01 09:10",
       },
     ],
+    travellerMessages: [
+      {
+        id: "tm-1",
+        sender: "Girivah Trip Concierge",
+        body: "Your stay at Off The Trail and Dainkund walk are confirmed. Please share your Pathankot train arrival time.",
+        timestamp: "2027-01-01 10:15",
+      },
+    ],
     referrals: [
       {
         id: "ref-1",

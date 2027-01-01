@@ -65,20 +65,51 @@ const HQ_NAV_GROUPS: {
   },
 ];
 
-const PARTNER_NAV: { id: PartnerSectionId; label: string; icon: CcIconName }[] = [
-  { id: "today", label: "Today", icon: "overview" },
-  { id: "leads-inbox", label: "My leads & inbox", icon: "inbox" },
-  { id: "bookings", label: "My bookings", icon: "bookings" },
-  { id: "availability", label: "Availability calendar", icon: "calendar" },
-  { id: "daily-ops", label: "Daily operations", icon: "tasks" },
-  { id: "revenue-payouts", label: "Revenue & payouts", icon: "finance" },
-  { id: "referrals", label: "Network referrals", icon: "growth" },
-  { id: "my-business", label: "My business", icon: "supply" },
-  { id: "products-offers", label: "Products & offers", icon: "marketplace" },
-  { id: "nestyo-workspace", label: "Business tools", icon: "nestyo" },
-  { id: "ai-integrations", label: "AI & integrations", icon: "ai" },
-  { id: "settings", label: "Settings & profile", icon: "settings" },
-];
+function getPartnerNav(
+  persona: PartnerPersonaType
+): { id: PartnerSectionId; label: string; icon: CcIconName }[] {
+  if (persona === "hotel") {
+    return [
+      { id: "today", label: "Today", icon: "overview" },
+      { id: "leads-inbox", label: "Leads & guest inbox", icon: "inbox" },
+      { id: "bookings", label: "Reservations", icon: "bookings" },
+      { id: "availability", label: "Room availability", icon: "calendar" },
+      { id: "daily-ops", label: "Housekeeping & requests", icon: "tasks" },
+      { id: "products-offers", label: "Rooms & rates", icon: "nestyo" },
+      { id: "revenue-payouts", label: "Revenue & payouts", icon: "finance" },
+      { id: "referrals", label: "Network referrals", icon: "growth" },
+      { id: "ai-integrations", label: "AI & channels", icon: "ai" },
+      { id: "my-business", label: "Property profile", icon: "supply" },
+      { id: "settings", label: "Settings", icon: "settings" },
+    ];
+  }
+  if (persona === "trek") {
+    return [
+      { id: "today", label: "Today", icon: "overview" },
+      { id: "leads-inbox", label: "Enquiries & leads", icon: "inbox" },
+      { id: "bookings", label: "Trek bookings", icon: "bookings" },
+      { id: "availability", label: "Departures & seats", icon: "calendar" },
+      { id: "daily-ops", label: "Guides, waivers & ops", icon: "tasks" },
+      { id: "products-offers", label: "Experiences & manifests", icon: "trailo" },
+      { id: "revenue-payouts", label: "Revenue & payouts", icon: "finance" },
+      { id: "referrals", label: "Network referrals", icon: "growth" },
+      { id: "my-business", label: "Operator profile", icon: "supply" },
+      { id: "settings", label: "Settings", icon: "settings" },
+    ];
+  }
+  return [
+    { id: "today", label: "Today", icon: "overview" },
+    { id: "leads-inbox", label: "Trip requests", icon: "inbox" },
+    { id: "bookings", label: "Confirmed trips", icon: "bookings" },
+    { id: "availability", label: "Drivers & fleet availability", icon: "calendar" },
+    { id: "daily-ops", label: "Vehicle & doc checks", icon: "tasks" },
+    { id: "products-offers", label: "Dispatch board", icon: "rido" },
+    { id: "revenue-payouts", label: "Trips & settlements", icon: "finance" },
+    { id: "referrals", label: "Network referrals", icon: "growth" },
+    { id: "my-business", label: "Fleet profile", icon: "supply" },
+    { id: "settings", label: "Settings", icon: "settings" },
+  ];
+}
 
 const TRAVELLER_NAV: { id: TravellerSectionId; label: string; icon: CcIconName }[] = [
   { id: "today", label: "Today", icon: "overview" },
@@ -125,7 +156,9 @@ export function CommandCentreShell({
       return ["Girivah Network HQ", "Network overview"];
     }
     if (state.workspaceMode === "partner") {
-      const found = PARTNER_NAV.find((i) => i.id === state.partnerSection);
+      const found = getPartnerNav(state.partnerPersona).find(
+        (i) => i.id === state.partnerSection
+      );
       return [partnerTitleMap[state.partnerPersona], found?.label ?? "Today"];
     }
     const found = TRAVELLER_NAV.find((i) => i.id === state.travellerSection);
@@ -336,9 +369,9 @@ export function CommandCentreShell({
             {state.workspaceMode === "partner" && (
               <div className="space-y-0.5">
                 <p className="px-2.5 pb-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-white/45">
-                  Partner Workspace
+                  {partnerTitleMap[state.partnerPersona]}
                 </p>
-                {PARTNER_NAV.map((item) => {
+                {getPartnerNav(state.partnerPersona).map((item) => {
                   const active = state.partnerSection === item.id;
                   return (
                     <button

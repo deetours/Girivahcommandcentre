@@ -3,13 +3,16 @@
 import React, { useState } from "react";
 import { formatShortDate, inr } from "@/app/lib/command-centre/format";
 import {
-  pushToast,
+  addTravellerSupportMessage,
+  createDemoLead,
   setTravellerSection,
   toggleSavedListing,
   toggleTravellerTask,
   useCommandCentre,
 } from "@/app/lib/command-centre/repository";
+import type { Booking, MarketplaceListing } from "@/app/lib/command-centre/types";
 import { DemoTag, StatusBadge } from "../ui/Badge";
+import { Drawer } from "../ui/Drawer";
 import { Card, KpiCard, SectionHeader } from "../ui/KpiCard";
 
 export function TravellerWorkspaceView() {
@@ -22,23 +25,23 @@ export function TravellerWorkspaceView() {
   const openTasks = state.travellerTasks.filter((t) => !t.completed).length;
 
   const [supportDraft, setSupportDraft] = useState("");
-  const [supportLog, setSupportLog] = useState([
-    {
-      sender: "Girivah Trip Concierge",
-      body: "Your stay at Off The Trail and Dainkund walk are confirmed. Please share your Pathankot train arrival time.",
-      time: "10:15 AM",
-    },
-  ]);
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [selectedListing, setSelectedListing] =
+    useState<MarketplaceListing | null>(null);
+  const [planDestination, setPlanDestination] = useState("Manali");
+  const [planDates, setPlanDates] = useState("2027-02-14");
 
   const savedListings = state.listings.filter((l) =>
     state.savedListingIds.includes(l.id)
   );
 
+  const supportMessages = state.travellerMessages ?? [];
+
   return (
     <div className="space-y-6">
       <SectionHeader
         title="Your upcoming trip · Dalhousie (3–5 Jan 2027)"
-        subtitle={`Welcome, ${traveller.name} · Sample traveller journey (scoped to your bookings only)`}
+        subtitle={`Welcome, ${traveller.name} · Sample traveller companion (scoped to your bookings only)`}
         actions={<DemoTag label="TRAVELLER PREVIEW" />}
       />
 
@@ -77,9 +80,11 @@ export function TravellerWorkspaceView() {
           >
             <div className="space-y-3 text-xs">
               {myBookings.map((b) => (
-                <div
+                <button
                   key={b.id}
-                  className="rounded-[8px] border border-line bg-canvas p-3.5 flex flex-wrap items-center justify-between gap-3"
+                  type="button"
+                  onClick={() => setSelectedBooking(b)}
+                  className="w-full rounded-[8px] border border-line bg-canvas p-3.5 flex flex-wrap items-center justify-between gap-3 text-left hover:border-mineral cursor-pointer"
                 >
                   <div>
                     <div className="flex items-center gap-2">
@@ -101,7 +106,7 @@ export function TravellerWorkspaceView() {
                     </p>
                     <p className="text-[11px] text-muted">{b.paymentStatus}</p>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </Card>
@@ -146,13 +151,15 @@ export function TravellerWorkspaceView() {
       {state.travellerSection === "trips" && (
         <Card
           title="My Trips & Bookings"
-          subtitle="Supplier confirmation and payment status shown separately"
+          subtitle="Click any booking to inspect supplier confirmation & arrival instructions"
         >
           <div className="space-y-3 text-xs">
             {myBookings.map((b) => (
-              <div
+              <button
                 key={b.id}
-                className="rounded-[8px] border border-line bg-canvas p-4 flex flex-wrap items-center justify-between gap-3"
+                type="button"
+                onClick={() => setSelectedBooking(b)}
+                className="w-full rounded-[8px] border border-line bg-canvas p-4 flex flex-wrap items-center justify-between gap-3 text-left hover:border-mineral cursor-pointer"
               >
                 <div>
                   <p className="font-mono font-semibold text-basalt">
@@ -168,7 +175,7 @@ export function TravellerWorkspaceView() {
                   <StatusBadge label={b.paymentStatus} />
                   <span className="font-mono font-semibold">{inr(b.value)}</span>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </Card>
@@ -176,36 +183,101 @@ export function TravellerWorkspaceView() {
 
       {/* 3. EXPLORE & PLAN */}
       {state.travellerSection === "explore" && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {state.listings.map((lst) => {
-            const saved = state.savedListingIds.includes(lst.id);
-            return (
-              <Card
-                key={lst.id}
-                title={lst.title}
-                subtitle={`${lst.category} · ${lst.destination}`}
-                action={<StatusBadge label={lst.availabilityStatus} />}
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {state.listings.map((lst) => {
+              const saved = state.savedListingIds.includes(lst.id);
+              return (
+                <Card
+                  key={lst.id}
+                  title={lst.title}
+                  subtitle={`${lst.category} · ${lst.destination}`}
+                  action={<StatusBadge label={lst.availabilityStatus} />}
+                >
+                  <div className="space-y-3 text-xs">
+                    <p className="font-mono text-base font-semibold text-basalt">
+                      {inr(lst.price)}
+                    </p>
+                    <p className="text-muted">{lst.capacityLabel}</p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedListing(lst)}
+                        className="flex-1 rounded-[8px] border border-line bg-canvas py-1.5 font-medium text-basalt cursor-pointer"
+                      >
+                        Details
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleSavedListing(lst.id)}
+                        className={`flex-1 rounded-[8px] border py-1.5 font-medium cursor-pointer ${
+                          saved
+                            ? "border-basalt bg-basalt text-surface"
+                            : "border-line bg-canvas text-basalt"
+                        }`}
+                      >
+                        {saved ? "Saved ✓" : "Save"}
+                      </button>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          <Card
+            title="Plan a New Trip (Sends Demo Enquiry to Girivah Demand Desk)"
+            subtitle="Creates a connected lead in HQ Demand Desk"
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                createDemoLead({
+                  customerName: traveller.name,
+                  destination: planDestination,
+                  checkIn: planDates,
+                  checkOut: planDates,
+                  travellers: 2,
+                  productInterest: `${planDestination} Weekend Plan`,
+                  category: "Package",
+                  source: "Website",
+                  estimatedValue: 16000,
+                  priority: "Warm",
+                });
+              }}
+              className="flex flex-wrap items-end gap-3 text-xs"
+            >
+              <div>
+                <label htmlFor="pl-dest" className="block font-medium mb-1">
+                  Destination
+                </label>
+                <input
+                  id="pl-dest"
+                  value={planDestination}
+                  onChange={(e) => setPlanDestination(e.target.value)}
+                  className="rounded-[8px] border border-line bg-canvas px-3 py-2"
+                />
+              </div>
+              <div>
+                <label htmlFor="pl-dt" className="block font-medium mb-1">
+                  Target Date
+                </label>
+                <input
+                  id="pl-dt"
+                  type="date"
+                  value={planDates}
+                  onChange={(e) => setPlanDates(e.target.value)}
+                  className="rounded-[8px] border border-line bg-canvas px-3 py-2"
+                />
+              </div>
+              <button
+                type="submit"
+                className="rounded-[8px] bg-basalt px-4 py-2 text-surface font-medium cursor-pointer"
               >
-                <div className="space-y-3 text-xs">
-                  <p className="font-mono text-base font-semibold text-basalt">
-                    {inr(lst.price)}
-                  </p>
-                  <p className="text-muted">{lst.capacityLabel}</p>
-                  <button
-                    type="button"
-                    onClick={() => toggleSavedListing(lst.id)}
-                    className={`w-full rounded-[8px] border py-1.5 font-medium cursor-pointer ${
-                      saved
-                        ? "border-basalt bg-basalt text-surface"
-                        : "border-line bg-canvas text-basalt"
-                    }`}
-                  >
-                    {saved ? "Saved ✓" : "Save Place"}
-                  </button>
-                </div>
-              </Card>
-            );
-          })}
+                Request Trip Quote (Demo)
+              </button>
+            </form>
+          </Card>
         </div>
       )}
 
@@ -267,19 +339,19 @@ export function TravellerWorkspaceView() {
         </Card>
       )}
 
-      {/* 6. MESSAGES & SUPPORT */}
+      {/* 6. MESSAGES & SUPPORT (Persistent in localStorage!) */}
       {state.travellerSection === "messages-support" && (
         <Card
           title="Messages & Trip Support"
-          subtitle="Local demo support conversation linked to your Dalhousie trip"
+          subtitle="Persistent local demo support thread linked to your Dalhousie trip"
         >
           <div className="space-y-3 text-xs">
             <div className="space-y-2 rounded-[8px] border border-line bg-canvas p-3">
-              {supportLog.map((msg, i) => (
-                <div key={i} className="rounded bg-surface p-2.5 border border-line">
+              {supportMessages.map((msg) => (
+                <div key={msg.id} className="rounded bg-surface p-2.5 border border-line">
                   <div className="flex justify-between text-[11px] text-muted mb-1">
                     <span className="font-semibold text-basalt">{msg.sender}</span>
-                    <span>{msg.time}</span>
+                    <span>{msg.timestamp}</span>
                   </div>
                   <p className="text-basalt">{msg.body}</p>
                 </div>
@@ -289,12 +361,8 @@ export function TravellerWorkspaceView() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!supportDraft.trim()) return;
-                setSupportLog((prev) => [
-                  ...prev,
-                  { sender: traveller.name, body: supportDraft.trim(), time: "Just now (Sim)" },
-                ]);
+                addTravellerSupportMessage(traveller.name, supportDraft);
                 setSupportDraft("");
-                pushToast("Support message recorded locally.", "info");
               }}
               className="flex gap-2"
             >
@@ -351,30 +419,137 @@ export function TravellerWorkspaceView() {
 
       {/* 8. PROFILE & PREFERENCES */}
       {state.travellerSection === "profile" && (
-        <Card
-          title="Profile & Preferences"
-          subtitle="Sample traveller account details"
-        >
-          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs max-w-xl">
-            <div>
-              <dt className="text-muted">Name</dt>
-              <dd className="font-medium text-basalt">{traveller.name}</dd>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card
+            title="Profile & Preferences"
+            subtitle="Sample traveller account details"
+          >
+            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+              <div>
+                <dt className="text-muted">Name</dt>
+                <dd className="font-medium text-basalt">{traveller.name}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Home City</dt>
+                <dd className="font-medium text-basalt">{traveller.city}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Sample Phone</dt>
+                <dd className="font-mono text-basalt">{traveller.phone}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Preferred Language</dt>
+                <dd className="font-medium text-basalt">English</dd>
+              </div>
+            </dl>
+          </Card>
+
+          <Card
+            title="Traveller Referrals & Rewards (Sample)"
+            subtitle="Share Girivah trips with friends"
+          >
+            <div className="space-y-2 text-xs">
+              <p className="text-muted">
+                Your personal demo referral code:{" "}
+                <span className="font-mono font-semibold text-basalt">
+                  ANANYA-DAL10
+                </span>
+              </p>
+              <p className="text-muted">
+                1 friend referred · 0 pending reward credits (sample).
+              </p>
             </div>
-            <div>
-              <dt className="text-muted">Home City</dt>
-              <dd className="font-medium text-basalt">{traveller.city}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">Sample Phone</dt>
-              <dd className="font-mono text-basalt">{traveller.phone}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">Preferred Language</dt>
-              <dd className="font-medium text-basalt">English</dd>
-            </div>
-          </dl>
-        </Card>
+          </Card>
+        </div>
       )}
+
+      {/* Trip Detail Drawer */}
+      <Drawer
+        open={Boolean(selectedBooking)}
+        onClose={() => setSelectedBooking(null)}
+        title={
+          selectedBooking
+            ? `${selectedBooking.reference} · ${selectedBooking.productName}`
+            : "Booking Detail"
+        }
+        subtitle={selectedBooking?.supplierName}
+      >
+        {selectedBooking ? (
+          <div className="space-y-4 text-xs">
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge label={selectedBooking.fulfilmentStatus} />
+              <StatusBadge label={selectedBooking.supplierStatus} />
+              <StatusBadge label={selectedBooking.paymentStatus} />
+            </div>
+            <p className="text-muted">
+              Dates: {formatShortDate(selectedBooking.checkIn)} →{" "}
+              {formatShortDate(selectedBooking.checkOut)}
+            </p>
+            <p className="font-mono text-base font-semibold text-basalt">
+              Total: {inr(selectedBooking.value)}
+            </p>
+            <div className="rounded-[8px] border border-line bg-canvas p-3">
+              <p className="font-semibold text-basalt">Next Step</p>
+              <p className="mt-1 text-muted">{selectedBooking.nextAction}</p>
+            </div>
+          </div>
+        ) : null}
+      </Drawer>
+
+      {/* Listing Detail Drawer */}
+      <Drawer
+        open={Boolean(selectedListing)}
+        onClose={() => setSelectedListing(null)}
+        title={selectedListing?.title ?? "Listing"}
+        subtitle={
+          selectedListing
+            ? `${selectedListing.category} · ${selectedListing.destination}`
+            : undefined
+        }
+      >
+        {selectedListing ? (
+          <div className="space-y-4 text-xs">
+            <StatusBadge label={selectedListing.availabilityStatus} />
+            <p className="font-mono text-lg font-semibold text-basalt">
+              {inr(selectedListing.price)}
+            </p>
+            <div>
+              <p className="font-semibold text-basalt mb-1.5">Inclusions</p>
+              <ul className="space-y-1 text-muted">
+                {selectedListing.inclusions.map((inc) => (
+                  <li key={inc}>• {inc}</li>
+                ))}
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                createDemoLead({
+                  customerName: traveller.name,
+                  destination: selectedListing.destination,
+                  checkIn: "2027-02-01",
+                  checkOut: "2027-02-03",
+                  travellers: 2,
+                  productInterest: selectedListing.title,
+                  category:
+                    selectedListing.category === "Stay"
+                      ? "Nestyo"
+                      : selectedListing.category === "Trek"
+                      ? "Trailo"
+                      : "Package",
+                  source: "Website",
+                  estimatedValue: selectedListing.price,
+                  priority: "Hot",
+                });
+                setSelectedListing(null);
+              }}
+              className="w-full rounded-[8px] bg-basalt py-2 text-surface font-medium cursor-pointer"
+            >
+              Request Booking (Demo)
+            </button>
+          </div>
+        ) : null}
+      </Drawer>
     </div>
   );
 }

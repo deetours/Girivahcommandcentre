@@ -8,6 +8,9 @@ import type {
   BlockedDate,
   Booking,
   CommandCentreState,
+  Departure,
+  GuestServiceRequest,
+  HousekeepingUnit,
   HqSectionId,
   Lead,
   LeadPriority,
@@ -97,6 +100,12 @@ function ensureInit() {
           ...fresh,
           ...parsed,
           partners: normalizedPartners,
+          housekeeping: Array.isArray(parsed.housekeeping)
+            ? parsed.housekeeping
+            : fresh.housekeeping,
+          guestRequests: Array.isArray(parsed.guestRequests)
+            ? parsed.guestRequests
+            : fresh.guestRequests,
           toasts: [],
         };
         return;
@@ -782,6 +791,123 @@ export function createDemoCampaign(input: {
   };
   commit({ ...state, campaigns: [campaign, ...state.campaigns] });
   pushToast(`Campaign "${campaign.name}" added to Growth Desk.`, "success");
+}
+
+/* Phase 3: Nestyo Housekeeping & Guest Requests, Trailo Departures, Rido Trips */
+export function updateHousekeepingStatus(
+  id: string,
+  status: HousekeepingUnit["status"]
+) {
+  ensureInit();
+  commit({
+    ...state,
+    housekeeping: state.housekeeping.map((h) =>
+      h.id === id ? { ...h, status } : h
+    ),
+  });
+  pushToast(`Room status set to ${status}.`, "info");
+}
+
+export function updateGuestRequestStatus(
+  id: string,
+  status: GuestServiceRequest["status"]
+) {
+  ensureInit();
+  commit({
+    ...state,
+    guestRequests: state.guestRequests.map((g) =>
+      g.id === id ? { ...g, status } : g
+    ),
+  });
+  pushToast(`Guest request marked ${status}.`, "info");
+}
+
+export function createDemoDeparture(input: {
+  experienceTitle: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  capacity: number;
+  price: number;
+  guideName: string;
+  meetingPoint: string;
+}) {
+  ensureInit();
+  const dep: Departure = {
+    id: makeId("dep"),
+    experienceTitle: input.experienceTitle.trim(),
+    destination: input.destination.trim(),
+    startDate: input.startDate,
+    endDate: input.endDate,
+    capacity: input.capacity,
+    seatsBooked: 0,
+    price: input.price,
+    operatorId: "pt-pirpanjal",
+    operatorName: "Pir Panjal Trails",
+    guideName: input.guideName.trim() || "Nitin Katoch",
+    meetingPoint: input.meetingPoint.trim() || "Trailhead Base",
+    transportRequired: true,
+    readinessStatus: "Guide Pending",
+    guestNames: [],
+  };
+  commit({ ...state, departures: [dep, ...state.departures] });
+  pushToast(`Departure "${dep.experienceTitle}" created.`, "success");
+}
+
+export function updateDepartureReadiness(
+  id: string,
+  readinessStatus: Departure["readinessStatus"]
+) {
+  ensureInit();
+  commit({
+    ...state,
+    departures: state.departures.map((d) =>
+      d.id === id ? { ...d, readinessStatus } : d
+    ),
+  });
+  pushToast(`Departure readiness updated to ${readinessStatus}.`, "info");
+}
+
+export function createDemoTrip(input: {
+  customerName: string;
+  pickup: string;
+  dropoff: string;
+  dateTime: string;
+  passengers: number;
+  vehicleRequirement: string;
+  price: number;
+}) {
+  ensureInit();
+  const trip = {
+    id: makeId("trp"),
+    reference: `TRP-${405 + state.trips.length}`,
+    customerName: input.customerName.trim(),
+    pickup: input.pickup.trim(),
+    dropoff: input.dropoff.trim(),
+    dateTime: input.dateTime.trim(),
+    passengers: input.passengers,
+    vehicleRequirement: input.vehicleRequirement,
+    price: input.price,
+    bookingStatus: "Confirmed" as const,
+    paymentStatus: "Unpaid" as const,
+    dispatchStatus: "Awaiting Dispatch" as const,
+  };
+  commit({ ...state, trips: [trip, ...state.trips] });
+  pushToast(`Trip request ${trip.reference} created.`, "success");
+}
+
+export function updateTripStatus(
+  id: string,
+  dispatchStatus: CommandCentreState["trips"][number]["dispatchStatus"]
+) {
+  ensureInit();
+  commit({
+    ...state,
+    trips: state.trips.map((t) =>
+      t.id === id ? { ...t, dispatchStatus } : t
+    ),
+  });
+  pushToast(`Trip status updated to ${dispatchStatus}.`, "info");
 }
 
 export function resetCommandCentreDemo() {

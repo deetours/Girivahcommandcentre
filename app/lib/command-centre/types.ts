@@ -474,6 +474,26 @@ export interface TravellerTask {
   completed: boolean;
 }
 
+export interface HousekeepingUnit {
+  id: string;
+  propertyId: string;
+  roomNumber: string;
+  roomTypeName: string;
+  status: "Clean" | "Dirty" | "Inspected" | "Maintenance";
+  assignedTo: string;
+}
+
+export interface GuestServiceRequest {
+  id: string;
+  propertyId: string;
+  guestName: string;
+  roomNumber: string;
+  requestType: string;
+  urgency: "Normal" | "Urgent";
+  status: "Open" | "In Progress" | "Completed";
+  createdAt: string;
+}
+
 export interface NetworkReferral {
   id: string;
   reference: string;
@@ -523,6 +543,8 @@ export interface CommandCentreState {
   agents: AiAgent[];
   actionQueue: ActionQueueItem[];
   travellerTasks: TravellerTask[];
+  housekeeping: HousekeepingUnit[];
+  guestRequests: GuestServiceRequest[];
   referrals: NetworkReferral[];
   savedListingIds: string[];
   toasts: ToastMessage[];

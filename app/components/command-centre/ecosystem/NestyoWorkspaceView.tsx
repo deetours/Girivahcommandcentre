@@ -11,10 +11,16 @@ import {
   addBlockedDate,
   pushToast,
   removeBlockedDate,
+  updateGuestRequestStatus,
+  updateHousekeepingStatus,
   upsertRoomType,
   useCommandCentre,
 } from "@/app/lib/command-centre/repository";
-import type { RoomType } from "@/app/lib/command-centre/types";
+import type {
+  GuestServiceRequest,
+  HousekeepingUnit,
+  RoomType,
+} from "@/app/lib/command-centre/types";
 import { DemoTag, StatusBadge } from "../ui/Badge";
 import { CcIcon } from "../ui/CommandIcons";
 import { Card, KpiCard, SectionHeader } from "../ui/KpiCard";
@@ -24,23 +30,24 @@ type NestyoTab =
   | "overview"
   | "rooms"
   | "availability"
+  | "front-desk"
   | "channels"
-  | "agent";
+  | "agent"
+  | "revenue";
 
 export function NestyoWorkspaceView() {
   const state = useCommandCentre();
   const [tab, setTab] = useState<NestyoTab>("overview");
+  const [cmSubTab, setCmSubTab] = useState<"connections" | "mapping" | "sync">("connections");
   const [roomModalOpen, setRoomModalOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<RoomType | null>(null);
 
-  // Room form
   const [rmName, setRmName] = useState("");
   const [rmCode, setRmCode] = useState("");
   const [rmRate, setRmRate] = useState(4500);
   const [rmCap, setRmCap] = useState(2);
   const [rmMeal, setRmMeal] = useState("Breakfast Included");
 
-  // Block date form
   const [blockOpen, setBlockOpen] = useState(false);
   const [blockRoomId, setBlockRoomId] = useState(state.rooms[0]?.id ?? "");
   const [blockStart, setBlockStart] = useState("2027-01-06");
@@ -48,7 +55,6 @@ export function NestyoWorkspaceView() {
   const [blockReason, setBlockReason] = useState("");
   const [blockError, setBlockError] = useState<string | null>(null);
 
-  // Simulated AI agent approval
   const [agentDraft, setAgentDraft] = useState(
     "Hi Elena, Upper Bakrota Road is clear right now, though light snow is forecast next week. Our partner can arrange a hill-ready SUV from Pathankot if needed."
   );
@@ -119,8 +125,8 @@ export function NestyoWorkspaceView() {
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Nestyo · Hospitality Workspace"
-        subtitle="Properties, flexible room inventory, half-open availability, simulated channel manager, and OTA messaging agent"
+        title="Nestyo · Hospitality Operating System"
+        subtitle="Properties, rooms & rates, front desk, housekeeping, guest requests, simulated channel manager, and OTA agent"
         actions={<DemoTag label="SIMULATED OTA" />}
       />
 
@@ -129,10 +135,12 @@ export function NestyoWorkspaceView() {
         {(
           [
             { id: "overview", label: "Overview & Properties" },
-            { id: "rooms", label: "Rooms & Rates" },
+            { id: "rooms", label: "Rooms & Rate Plans" },
             { id: "availability", label: "Availability Calendar" },
+            { id: "front-desk", label: "Front Desk & Housekeeping" },
             { id: "channels", label: "Channel Manager" },
-            { id: "agent", label: "OTA Messaging Agent" },
+            { id: "agent", label: "OTA Revenue Agent" },
+            { id: "revenue", label: "Revenue & Reviews" },
           ] as { id: NestyoTab; label: string }[]
         ).map((t) => (
           <button
@@ -198,7 +206,7 @@ export function NestyoWorkspaceView() {
         <div className="space-y-4">
           <div className="flex justify-between items-center">
             <p className="text-xs text-muted">
-              Flexible room identifiers (replaces fixed 3-room union).
+              Flexible room identifiers, rate plans, and channel mapping.
             </p>
             <button
               type="button"
@@ -220,9 +228,11 @@ export function NestyoWorkspaceView() {
                 <div className="space-y-3 text-xs">
                   <p className="font-mono text-lg font-semibold text-basalt">
                     {inr(rm.baseRate)}
-                    <span className="text-xs font-normal text-muted"> / night</span>
+                    <span className="text-xs font-normal text-muted"> / night (Standard)</span>
                   </p>
-                  <p className="text-muted">Meal plan: {rm.mealPlan}</p>
+                  <p className="text-muted">
+                    Weekend rate: {inr(Math.round(rm.baseRate * 1.15))} · Meal: {rm.mealPlan}
+                  </p>
                   <div className="flex flex-wrap gap-1">
                     {rm.channelMapping.map((ch) => (
                       <span
@@ -238,7 +248,7 @@ export function NestyoWorkspaceView() {
                     onClick={() => openRoomEditor(rm)}
                     className="w-full rounded-[8px] border border-line bg-canvas py-1.5 text-xs font-medium text-basalt hover:bg-line/50 cursor-pointer"
                   >
-                    Edit room
+                    Edit room & rates
                   </button>
                 </div>
               </Card>
@@ -352,38 +362,181 @@ export function NestyoWorkspaceView() {
         </div>
       )}
 
+      {tab === "front-desk" && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <Card
+            title="Housekeeping Board"
+            subtitle="Clean, Dirty, Inspected, and Maintenance states"
+          >
+            <div className="divide-y divide-line text-xs">
+              {(state.housekeeping ?? []).map((unit) => (
+                <div
+                  key={unit.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                >
+                  <div>
+                    <p className="font-medium text-basalt">{unit.roomNumber}</p>
+                    <p className="text-[11px] text-muted">
+                      {unit.roomTypeName} · Staff: {unit.assignedTo}
+                    </p>
+                  </div>
+                  <select
+                    aria-label={`Housekeeping status for ${unit.roomNumber}`}
+                    value={unit.status}
+                    onChange={(e) =>
+                      updateHousekeepingStatus(
+                        unit.id,
+                        e.target.value as HousekeepingUnit["status"]
+                      )
+                    }
+                    className="rounded-[6px] border border-line bg-canvas px-2.5 py-1 text-xs"
+                  >
+                    <option value="Clean">Clean</option>
+                    <option value="Dirty">Dirty</option>
+                    <option value="Inspected">Inspected</option>
+                    <option value="Maintenance">Maintenance</option>
+                  </select>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card
+            title="Guest Service Requests"
+            subtitle="Pre-arrival and in-stay requests"
+          >
+            <div className="divide-y divide-line text-xs">
+              {(state.guestRequests ?? []).map((req) => (
+                <div
+                  key={req.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-basalt">
+                        {req.guestName} ({req.roomNumber})
+                      </span>
+                      <StatusBadge label={req.urgency} />
+                    </div>
+                    <p className="text-muted mt-0.5">{req.requestType}</p>
+                  </div>
+                  <select
+                    aria-label={`Request status for ${req.guestName}`}
+                    value={req.status}
+                    onChange={(e) =>
+                      updateGuestRequestStatus(
+                        req.id,
+                        e.target.value as GuestServiceRequest["status"]
+                      )
+                    }
+                    className="rounded-[6px] border border-line bg-canvas px-2.5 py-1 text-xs"
+                  >
+                    <option value="Open">Open</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Completed">Completed</option>
+                  </select>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      )}
+
       {tab === "channels" && (
         <div className="space-y-4">
           <div className="rounded-[8px] border border-warn/30 bg-warn-soft px-4 py-3 text-xs text-warn">
             <strong>Simulated Channel Manager:</strong> Live Airbnb & Booking.com connectivity requires approved partner agreements and channel manager credentials (planned).
           </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {state.channels.map((ch) => (
-              <Card
-                key={ch.id}
-                title={ch.channel}
-                subtitle={ch.propertyMapping}
-                action={<StatusBadge label={ch.connectionState} />}
+
+          <div className="flex gap-2">
+            {(
+              [
+                { id: "connections", label: "Connected Channels" },
+                { id: "mapping", label: "Room & Rate Mapping" },
+                { id: "sync", label: "Sync History & Errors" },
+              ] as const
+            ).map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => setCmSubTab(st.id)}
+                className={`rounded-[6px] border px-3 py-1 text-xs font-medium cursor-pointer ${
+                  cmSubTab === st.id
+                    ? "border-basalt bg-basalt text-surface"
+                    : "border-line bg-surface text-muted"
+                }`}
               >
-                <div className="space-y-1.5 text-xs text-muted">
-                  <p>Rooms: {ch.roomMapping}</p>
-                  <p>Rates: {ch.ratePlanMapping}</p>
-                  <p>Last sync: {ch.lastSuccessfulSync}</p>
-                  {ch.errorNote ? (
-                    <p className="text-oxidised font-medium">{ch.errorNote}</p>
-                  ) : null}
-                </div>
-              </Card>
+                {st.label}
+              </button>
             ))}
           </div>
+
+          {cmSubTab === "connections" && (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {state.channels.map((ch) => (
+                <Card
+                  key={ch.id}
+                  title={ch.channel}
+                  subtitle={ch.propertyMapping}
+                  action={<StatusBadge label={ch.connectionState} />}
+                >
+                  <div className="space-y-1.5 text-xs text-muted">
+                    <p>Rooms: {ch.roomMapping}</p>
+                    <p>Rates: {ch.ratePlanMapping}</p>
+                    <p>Last sync: {ch.lastSuccessfulSync}</p>
+                    {ch.errorNote ? (
+                      <p className="text-oxidised font-medium">{ch.errorNote}</p>
+                    ) : null}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {cmSubTab === "mapping" && (
+            <Card title="Room & Rate Plan Mapping (Simulated)">
+              <div className="divide-y divide-line text-xs">
+                {state.rooms.map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                  >
+                    <span className="font-medium text-basalt">
+                      {r.name} ({r.code})
+                    </span>
+                    <span className="text-muted">
+                      Mapped to: {r.channelMapping.join(", ")} · {inr(r.baseRate)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {cmSubTab === "sync" && (
+            <Card title="Sync Events & Reconciliation Queue">
+              <div className="space-y-2 text-xs">
+                <div className="rounded-[8px] border border-oxidised/30 bg-oxidised-soft p-3 text-oxidised">
+                  <strong>Booking.com · Sync Delayed:</strong> 2 rate-plan updates pending partner connectivity approval.
+                </div>
+                <div className="rounded-[8px] border border-line bg-canvas p-3 text-muted">
+                  <strong>Airbnb (Demo):</strong> Simulated reservation #8841 synced at 11:30.
+                </div>
+              </div>
+            </Card>
+          )}
         </div>
       )}
 
       {tab === "agent" && (
         <Card
           title="Airbnb & Booking.com Messaging Agent (Simulated Approval)"
-          subtitle="Human-in-the-loop draft review · No real external messages are sent"
-          action={<StatusBadge label={agentApproved ? "Approved Locally" : "Approval Required"} />}
+          subtitle="Property knowledge -> Draft reply -> Human review (no real external messages sent)"
+          action={
+            <StatusBadge
+              label={agentApproved ? "Approved Locally" : "Approval Required"}
+            />
+          }
         >
           <div className="space-y-3 text-xs">
             <div className="rounded-[8px] border border-line bg-canvas p-3">
@@ -424,6 +577,37 @@ export function NestyoWorkspaceView() {
             </button>
           </div>
         </Card>
+      )}
+
+      {tab === "revenue" && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card title="Channel Revenue Breakdown (Sample)">
+            <div className="divide-y divide-line text-xs">
+              {["Instagram", "Booking.com", "Airbnb", "Website"].map((src) => {
+                const total = nestyoBookings
+                  .filter((b) => b.source === src)
+                  .reduce((s, b) => s + b.value, 0);
+                return (
+                  <div key={src} className="flex justify-between py-2.5">
+                    <span className="text-basalt">{src}</span>
+                    <span className="font-mono font-semibold">{inr(total)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+          <Card title="Guest Reviews (Sample)">
+            <div className="rounded-[8px] border border-line bg-canvas p-3 text-xs space-y-1">
+              <div className="flex justify-between">
+                <span className="font-semibold text-basalt">Kabir Singhania</span>
+                <span className="font-mono text-ok">5.0 ★ · SAMPLE</span>
+              </div>
+              <p className="text-muted">
+                “Warm hospitality, quiet timber rooms, and seamless Pathankot pickup.”
+              </p>
+            </div>
+          </Card>
+        </div>
       )}
 
       {/* Room Modal */}

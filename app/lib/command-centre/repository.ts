@@ -147,7 +147,13 @@ function commit(next: CommandCentreState) {
 /* Navigation & Workspace Switching (Demo-only, not auth) */
 export function setWorkspaceMode(mode: WorkspaceMode) {
   ensureInit();
-  commit({ ...state, workspaceMode: mode });
+  commit({
+    ...state,
+    workspaceMode: mode,
+    ...(mode === "hq" ? { hqSection: "overview" as const } : {}),
+    ...(mode === "partner" ? { partnerSection: "today" as const } : {}),
+    ...(mode === "traveller" ? { travellerSection: "today" as const } : {}),
+  });
 }
 
 export function setPartnerPersona(persona: PartnerPersonaType) {

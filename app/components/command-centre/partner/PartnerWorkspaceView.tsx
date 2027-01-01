@@ -134,29 +134,37 @@ export function PartnerWorkspaceView() {
                       </p>
                     </div>
                     <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          updateLead(l.id, { status: "Matched" });
-                          pushToast(`Accepted ${l.reference}.`, "success");
-                        }}
-                        className="rounded-[6px] bg-ok px-2.5 py-1 text-[11px] font-medium text-white cursor-pointer"
-                      >
-                        Accept
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          updateLead(l.id, {
-                            status: "Lost",
-                            lostReason: "Supplier declined",
-                          });
-                          pushToast(`Declined ${l.reference}.`, "warn");
-                        }}
-                        className="rounded-[6px] border border-line bg-canvas px-2.5 py-1 text-[11px] text-basalt cursor-pointer"
-                      >
-                        Decline
-                      </button>
+                      {l.status !== "Won" && l.status !== "Lost" ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateLead(l.id, { status: "Matched" });
+                              pushToast(`Accepted ${l.reference}.`, "success");
+                            }}
+                            className="rounded-[6px] bg-ok px-2.5 py-1 text-[11px] font-medium text-white cursor-pointer"
+                          >
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateLead(l.id, {
+                                status: "Lost",
+                                lostReason: "Supplier declined",
+                              });
+                              pushToast(`Declined ${l.reference}.`, "warn");
+                            }}
+                            className="rounded-[6px] border border-line bg-canvas px-2.5 py-1 text-[11px] text-basalt cursor-pointer"
+                          >
+                            Decline
+                          </button>
+                        </>
+                      ) : (
+                        <span className="font-mono text-[11px] text-muted">
+                          Closed ({l.status})
+                        </span>
+                      )}
                     </div>
                   </div>
                 ))

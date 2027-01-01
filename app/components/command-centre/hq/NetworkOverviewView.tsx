@@ -268,8 +268,8 @@ export function NetworkOverviewView() {
         />
       </div>
 
-      {/* Revenue Performance Chart + Action Required Queue */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {/* Revenue Performance Chart + Action Required Queue (1.7:1) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.7fr_1fr]">
         <Card
           title="Revenue performance (Gross Booking Value)"
           subtitle={`${periodData.label}: ${inr(periodData.currentTotal)} vs ${inr(
@@ -284,7 +284,6 @@ export function NetworkOverviewView() {
               View commercial →
             </button>
           }
-          className="lg:col-span-7"
         >
           <div className="mb-3 flex items-center gap-4 text-[11px] text-muted">
             <span className="inline-flex items-center gap-1.5">
@@ -362,7 +361,6 @@ export function NetworkOverviewView() {
               All actions →
             </button>
           }
-          className="lg:col-span-5"
         >
           <div className="divide-y divide-line">
             {state.actionQueue.map((item) => (

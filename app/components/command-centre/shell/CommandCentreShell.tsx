@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { DEMO_DATE_LABEL } from "@/app/lib/command-centre/fixtures";
 import {
   resetCommandCentreDemo,
@@ -22,6 +22,7 @@ import type {
 import { CcIcon, type CcIconName } from "../ui/CommandIcons";
 import { CommandToaster } from "../ui/CommandToaster";
 import { Modal } from "../ui/Modal";
+import { WorkspaceErrorBoundary } from "./WorkspaceErrorBoundary";
 
 const HQ_NAV_GROUPS: {
   group: string;
@@ -99,26 +100,106 @@ export function CommandCentreShell({
   const state = useCommandCentre();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [globalQuery, setGlobalQuery] = useState("");
 
-  const openActionsCount = mounted
-    ? state.actionQueue.filter((a) => !a.completed).length
-    : 0;
+  const openActions = mounted
+    ? state.actionQueue.filter((a) => !a.completed)
+    : [];
   const openInboxCount = mounted
     ? state.conversations.filter((c) => c.status !== "Resolved").length
     : 0;
 
-  const workspaceLabels: Record<WorkspaceMode, string> = {
-    hq: "Girivah Network HQ",
-    partner: "Business Partner",
-    traveller: "Traveller",
+  const partnerTitleMap: Record<PartnerPersonaType, string> = {
+    hotel: "Off The Trail · Hotel",
+    trek: "Pir Panjal Trails · Trek",
+    transport: "Chamba Valley Cabs · Fleet",
   };
+
+  const currentBreadcrumb = useMemo(() => {
+    if (state.workspaceMode === "hq") {
+      for (const grp of HQ_NAV_GROUPS) {
+        const found = grp.items.find((i) => i.id === state.hqSection);
+        if (found) return ["Girivah Network HQ", grp.group, found.label];
+      }
+      return ["Girivah Network HQ", "Network overview"];
+    }
+    if (state.workspaceMode === "partner") {
+      const found = PARTNER_NAV.find((i) => i.id === state.partnerSection);
+      return [partnerTitleMap[state.partnerPersona], found?.label ?? "Today"];
+    }
+    const found = TRAVELLER_NAV.find((i) => i.id === state.travellerSection);
+    return ["Ananya Verma · Traveller", found?.label ?? "Today"];
+  }, [state.workspaceMode, state.hqSection, state.partnerPersona, state.partnerSection, state.travellerSection]);
+
+  const accountBadge = useMemo(() => {
+    if (state.workspaceMode === "hq") {
+      return { initials: "SG", name: "Sunil · HQ", role: "Network Ops" };
+    }
+    if (state.workspaceMode === "partner") {
+      if (state.partnerPersona === "hotel") {
+        return { initials: "VT", name: "Vikram · OTT", role: "Hotel Partner" };
+      }
+      if (state.partnerPersona === "trek") {
+        return { initials: "NK", name: "Nitin · PPT", role: "Trek Operator" };
+      }
+      return { initials: "RS", name: "Rajesh · CVC", role: "Fleet Partner" };
+    }
+    return { initials: "AV", name: "Ananya Verma", role: "Traveller" };
+  }, [state.workspaceMode, state.partnerPersona]);
+
+  const searchResults = useMemo(() => {
+    const q = globalQuery.trim().toLowerCase();
+    if (!q || !mounted) return [];
+    const results: {
+      id: string;
+      label: string;
+      meta: string;
+      target: HqSectionId;
+    }[] = [];
+    for (const l of state.leads) {
+      if (
+        `${l.reference} ${l.customerName} ${l.destination}`.toLowerCase().includes(q)
+      ) {
+        results.push({
+          id: l.id,
+          label: `${l.reference} · ${l.customerName}`,
+          meta: `Lead · ${l.destination} (${l.status})`,
+          target: "demand-desk",
+        });
+      }
+    }
+    for (const b of state.bookings) {
+      if (
+        `${b.reference} ${b.customerName} ${b.supplierName}`.toLowerCase().includes(q)
+      ) {
+        results.push({
+          id: b.id,
+          label: `${b.reference} · ${b.customerName}`,
+          meta: `Booking · ${b.supplierName}`,
+          target: "booking-operations",
+        });
+      }
+    }
+    for (const p of state.partners) {
+      if (`${p.name} ${p.destination} ${p.category}`.toLowerCase().includes(q)) {
+        results.push({
+          id: p.id,
+          label: p.name,
+          meta: `Partner · ${p.category} (${p.destination})`,
+          target: "supply-desk",
+        });
+      }
+    }
+    return results.slice(0, 6);
+  }, [globalQuery, mounted, state.leads, state.bookings, state.partners]);
 
   function renderSidebarContent(onSelect?: () => void) {
     return (
       <div className="flex h-full flex-col justify-between bg-basalt text-surface">
-        <div>
+        <div className="flex min-h-0 flex-1 flex-col">
           {/* Brand Wordmark */}
-          <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+          <div className="flex h-[58px] sm:h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
             <div className="flex items-center gap-2.5">
               <div className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-limestone text-basalt font-bold text-xs tracking-wider">
                 G
@@ -145,7 +226,7 @@ export function CommandCentreShell({
           </div>
 
           {/* Workspace Switcher (Demo Only) */}
-          <div className="border-b border-white/10 p-3">
+          <div className="shrink-0 border-b border-white/10 p-3">
             <label
               htmlFor={onSelect ? "ws-switch-mobile" : "ws-switch-desktop"}
               className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-white/50 mb-1.5"
@@ -159,7 +240,7 @@ export function CommandCentreShell({
                 setWorkspaceMode(e.target.value as WorkspaceMode);
                 onSelect?.();
               }}
-              className="w-full rounded-[8px] border border-white/15 bg-white/5 px-2.5 py-2 text-xs font-medium text-surface focus:border-mineral focus:outline-none cursor-pointer"
+              className="w-full rounded-[8px] border border-white/15 bg-white/5 px-2.5 py-2 text-[13px] font-medium text-surface focus:border-mineral focus:outline-none cursor-pointer"
             >
               <option value="hq" className="bg-basalt text-surface">
                 Girivah Network HQ
@@ -186,7 +267,7 @@ export function CommandCentreShell({
                   onChange={(e) =>
                     setPartnerPersona(e.target.value as PartnerPersonaType)
                   }
-                  className="w-full rounded-[8px] border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs text-limestone focus:border-mineral focus:outline-none cursor-pointer"
+                  className="w-full rounded-[8px] border border-white/15 bg-white/5 px-2.5 py-1.5 text-[13px] text-limestone focus:border-mineral focus:outline-none cursor-pointer"
                 >
                   <option value="hotel" className="bg-basalt text-surface">
                     Hotel · Off The Trail
@@ -205,7 +286,7 @@ export function CommandCentreShell({
           {/* Role-Specific Navigation */}
           <nav
             aria-label="Command Centre navigation"
-            className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4 max-h-[calc(100vh-220px)]"
+            className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4"
           >
             {state.workspaceMode === "hq" &&
               HQ_NAV_GROUPS.map((grp) => (
@@ -217,8 +298,8 @@ export function CommandCentreShell({
                     {grp.items.map((item) => {
                       const active = state.hqSection === item.id;
                       const badge =
-                        item.id === "action-queue" && openActionsCount > 0
-                          ? openActionsCount
+                        item.id === "action-queue" && openActions.length > 0
+                          ? openActions.length
                           : item.id === "unified-inbox" && openInboxCount > 0
                           ? openInboxCount
                           : null;
@@ -230,9 +311,9 @@ export function CommandCentreShell({
                             setHqSection(item.id);
                             onSelect?.();
                           }}
-                          className={`flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-xs font-medium transition-colors duration-150 cursor-pointer ${
+                          className={`flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 cursor-pointer ${
                             active
-                              ? "bg-mineral/20 text-mineral"
+                              ? "bg-basalt-active text-mineral"
                               : "text-white/75 hover:bg-white/5 hover:text-white"
                           }`}
                         >
@@ -267,9 +348,9 @@ export function CommandCentreShell({
                         setPartnerSection(item.id);
                         onSelect?.();
                       }}
-                      className={`flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-xs font-medium transition-colors duration-150 cursor-pointer ${
+                      className={`flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 cursor-pointer ${
                         active
-                          ? "bg-mineral/20 text-mineral"
+                          ? "bg-basalt-active text-mineral"
                           : "text-white/75 hover:bg-white/5 hover:text-white"
                       }`}
                     >
@@ -296,9 +377,9 @@ export function CommandCentreShell({
                         setTravellerSection(item.id);
                         onSelect?.();
                       }}
-                      className={`flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-xs font-medium transition-colors duration-150 cursor-pointer ${
+                      className={`flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 cursor-pointer ${
                         active
-                          ? "bg-mineral/20 text-mineral"
+                          ? "bg-basalt-active text-mineral"
                           : "text-white/75 hover:bg-white/5 hover:text-white"
                       }`}
                     >
@@ -313,7 +394,7 @@ export function CommandCentreShell({
         </div>
 
         {/* Footer Demo Notice */}
-        <div className="border-t border-white/10 p-3 text-[11px] text-white/55">
+        <div className="shrink-0 border-t border-white/10 p-3 text-[11px] text-white/55">
           <p className="font-medium text-limestone">Developer Demo Mode</p>
           <p className="mt-0.5 leading-snug">
             Workspace switching is a demo preview, not authentication.
@@ -324,13 +405,13 @@ export function CommandCentreShell({
   }
 
   return (
-    <div className="flex min-h-screen bg-canvas text-basalt">
+    <div className="flex min-h-screen bg-canvas text-basalt text-[14px] leading-[1.45]">
       {/* Desktop Sidebar (232px) */}
       <aside className="hidden lg:block w-[232px] shrink-0 border-r border-basalt">
         <div className="sticky top-0 h-screen">{renderSidebarContent()}</div>
       </aside>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Mobile Navigation Drawer (252px) */}
       {mobileNavOpen ? (
         <div
           className="fixed inset-0 z-50 flex lg:hidden"
@@ -343,7 +424,7 @@ export function CommandCentreShell({
             className="fixed inset-0 bg-basalt/50"
             aria-hidden="true"
           />
-          <div className="relative z-10 h-full w-[260px] shadow-xl">
+          <div className="relative z-10 h-full w-[252px] shadow-xl">
             {renderSidebarContent(() => setMobileNavOpen(false))}
           </div>
         </div>
@@ -351,45 +432,172 @@ export function CommandCentreShell({
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Bar (64px) */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-surface px-4 sm:px-7">
+        {/* Top Bar (64px desktop / 58px mobile) */}
+        <header className="sticky top-0 z-30 flex h-[58px] sm:h-16 items-center justify-between gap-3 border-b border-line bg-surface px-4 sm:px-7">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open navigation menu"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-line bg-canvas text-basalt lg:hidden cursor-pointer"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-line bg-canvas text-basalt lg:hidden cursor-pointer"
             >
               <CcIcon name="menu" className="w-4 h-4" />
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="truncate text-sm font-semibold text-basalt">
-                  {workspaceLabels[state.workspaceMode]}
-                </span>
-                <span className="hidden sm:inline-flex rounded border border-mineral/40 bg-mineral-soft px-2 py-0.5 font-mono text-[10px] font-medium text-basalt">
-                  DEMO · SAMPLE DATA
-                </span>
-              </div>
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs">
+                {currentBreadcrumb.map((crumb, idx) => (
+                  <React.Fragment key={crumb}>
+                    {idx > 0 ? (
+                      <span
+                        className="hidden sm:inline text-muted"
+                        aria-hidden="true"
+                      >
+                        /
+                      </span>
+                    ) : null}
+                    <span
+                      className={
+                        idx === currentBreadcrumb.length - 1
+                          ? "font-semibold text-basalt truncate"
+                          : "text-muted truncate hidden sm:inline"
+                      }
+                    >
+                      {crumb}
+                    </span>
+                  </React.Fragment>
+                ))}
+              </nav>
               <p className="truncate text-[11px] text-muted">{DEMO_DATE_LABEL}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Global Search */}
+            <div className="relative hidden md:block w-60">
+              <CcIcon
+                name="search"
+                className="w-3.5 h-3.5 text-muted absolute left-2.5 top-1/2 -translate-y-1/2"
+              />
+              <input
+                type="search"
+                aria-label="Search leads, bookings, partners"
+                placeholder="Search leads, bookings, partners..."
+                value={globalQuery}
+                onChange={(e) => setGlobalQuery(e.target.value)}
+                className="w-full rounded-[8px] border border-line bg-canvas pl-8 pr-3 py-1.5 text-xs text-basalt placeholder:text-muted"
+              />
+              {searchResults.length > 0 ? (
+                <div className="absolute right-0 mt-1.5 w-80 rounded-[10px] border border-line bg-surface p-1.5 shadow-lg z-40">
+                  {searchResults.map((res) => (
+                    <button
+                      key={res.id}
+                      type="button"
+                      onClick={() => {
+                        setGlobalQuery("");
+                        setHqSection(res.target);
+                      }}
+                      className="w-full rounded-[6px] px-3 py-2 text-left hover:bg-canvas cursor-pointer"
+                    >
+                      <p className="text-xs font-medium text-basalt">
+                        {res.label}
+                      </p>
+                      <p className="text-[11px] text-muted">{res.meta}</p>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
+            {/* Notifications */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((v) => !v)}
+                aria-label={`Notifications (${openActions.length} open)`}
+                aria-expanded={notifOpen}
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-line bg-canvas text-basalt hover:bg-line/50 cursor-pointer"
+              >
+                <CcIcon name="alert" className="w-4 h-4" />
+                {openActions.length > 0 ? (
+                  <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-oxidised px-1 font-mono text-[9px] font-semibold text-white">
+                    {openActions.length}
+                  </span>
+                ) : null}
+              </button>
+              {notifOpen ? (
+                <div className="absolute right-0 mt-1.5 w-80 rounded-[10px] border border-line bg-surface p-3 shadow-lg z-40">
+                  <div className="flex items-center justify-between border-b border-line pb-2 mb-2">
+                    <span className="text-xs font-semibold text-basalt">
+                      Pending Operational Alerts
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        setHqSection("action-queue");
+                      }}
+                      className="text-[11px] font-medium text-mineral-dark hover:underline cursor-pointer"
+                    >
+                      View queue →
+                    </button>
+                  </div>
+                  <div className="space-y-2 max-h-60 overflow-y-auto">
+                    {openActions.length === 0 ? (
+                      <p className="text-xs text-muted py-2">
+                        All demo alerts resolved.
+                      </p>
+                    ) : (
+                      openActions.map((a) => (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => {
+                            setNotifOpen(false);
+                            setHqSection(a.targetSection);
+                          }}
+                          className="w-full rounded-[6px] border border-line bg-canvas p-2 text-left hover:border-mineral cursor-pointer"
+                        >
+                          <p className="text-xs font-medium text-basalt">
+                            {a.title}
+                          </p>
+                          <p className="text-[11px] text-muted">{a.owner}</p>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            {/* Reset Demo */}
             <button
               type="button"
               onClick={() => setResetModalOpen(true)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-basalt hover:bg-line/50 cursor-pointer"
+              aria-label="Reset demo data"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] border border-line bg-canvas px-2.5 sm:px-3 py-1.5 text-xs font-medium text-basalt hover:bg-line/50 cursor-pointer"
             >
               <CcIcon name="refresh" className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Reset demo</span>
             </button>
+
+            {/* Account Area */}
+            <div className="hidden sm:flex items-center gap-2 border-l border-line pl-3">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-basalt text-[11px] font-semibold text-limestone">
+                {accountBadge.initials}
+              </div>
+              <div className="leading-tight">
+                <p className="text-xs font-semibold text-basalt">
+                  {accountBadge.name}
+                </p>
+                <p className="text-[10px] text-muted">{accountBadge.role}</p>
+              </div>
+            </div>
           </div>
         </header>
 
-        {/* Page Container */}
-        <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-7">
-          {children}
+        {/* Page Container (1590px max, 27px vertical / 28px horizontal padding) */}
+        <main className="mx-auto w-full max-w-[1590px] flex-1 px-4 py-[27px] sm:px-7">
+          <WorkspaceErrorBoundary>{children}</WorkspaceErrorBoundary>
         </main>
       </div>
 

@@ -50,7 +50,10 @@ const config: Config = {
           600: "#1FAF54",
         },
         /* Girivah Command Centre tokens */
-        basalt: "#191C24",
+        basalt: {
+          DEFAULT: "#191C24",
+          active: "#2E414C",
+        },
         limestone: "#E9E3D8",
         mineral: {
           DEFAULT: "#82AFC4",
@@ -77,7 +80,7 @@ const config: Config = {
       fontFamily: {
         display: ["var(--font-fraunces)", "var(--font-tiro)", "serif"],
         hindi: ["var(--font-tiro)", "serif"],
-        sans: ["var(--font-inter)", "var(--font-archivo)", "system-ui", "sans-serif"],
+        sans: ["var(--font-inter)", "system-ui", "-apple-system", "sans-serif"],
         mono: ["var(--font-plex-mono)", "monospace"],
       },
       maxWidth: {

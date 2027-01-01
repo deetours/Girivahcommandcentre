@@ -268,12 +268,12 @@ export function UnifiedCalendarView() {
                     type="number"
                     value={rateDraft ?? selectedRoom.baseRate}
                     onChange={(e) => setRateDraft(Number(e.target.value))}
-                    className="flex-1 rounded-[8px] border border-line bg-canvas px-3 py-2 text-sm tabular-nums"
+                    className="min-w-0 flex-1 rounded-[8px] border border-line bg-canvas px-3 py-2 text-sm tabular-nums"
                   />
                   <button
                     type="button"
                     onClick={handleSaveRate}
-                    className="rounded-[8px] border border-line bg-canvas px-3 py-2 text-xs font-medium text-basalt hover:bg-line/50 cursor-pointer"
+                    className="whitespace-nowrap shrink-0 rounded-[8px] border border-line bg-canvas px-3 py-2 text-xs font-medium text-basalt hover:bg-line/50 cursor-pointer"
                   >
                     Update rate
                   </button>

@@ -490,10 +490,13 @@ export function createDemoBooking(input: {
   }
 
   const partner = state.partners.find((p) => p.id === input.partnerId);
+  const matchedCustomer = state.customers.find(
+    (c) => c.name.toLowerCase() === input.customerName.trim().toLowerCase()
+  );
   const booking: Booking = {
     id: makeId("bk"),
     reference: `BK-${2050 + state.bookings.length}`,
-    customerId: "cust-ananya",
+    customerId: matchedCustomer?.id ?? "cust-walkin",
     customerName: input.customerName.trim(),
     partnerId: input.partnerId,
     supplierName: partner?.name ?? "Girivah Partner",

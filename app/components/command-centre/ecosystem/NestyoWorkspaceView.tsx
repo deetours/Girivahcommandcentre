@@ -11,6 +11,7 @@ import {
   addBlockedDate,
   pushToast,
   removeBlockedDate,
+  updateBooking,
   updateGuestRequestStatus,
   updateHousekeepingStatus,
   upsertRoomType,
@@ -59,6 +60,17 @@ export function NestyoWorkspaceView() {
     "Hi Elena, Upper Bakrota Road is clear right now, though light snow is forecast next week. Our partner can arrange a hill-ready SUV from Pathankot if needed."
   );
   const [agentApproved, setAgentApproved] = useState(false);
+  const [folioExtras, setFolioExtras] = useState<
+    Record<string, Array<{ label: string; amount: number }>>
+  >({});
+
+  function addFolioExtra(bookingId: string, label: string, amount: number) {
+    setFolioExtras((prev) => ({
+      ...prev,
+      [bookingId]: [...(prev[bookingId] ?? []), { label, amount }],
+    }));
+    pushToast(`Added ${label} (${inr(amount)}) to guest folio.`, "info");
+  }
 
   const days = useMemo(
     () => Array.from({ length: 14 }, (_, i) => addDaysFromDemoBase(i)),
@@ -363,7 +375,135 @@ export function NestyoWorkspaceView() {
       )}
 
       {tab === "front-desk" && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="space-y-5">
+          {/* P6C: Front Desk Check-In / Checkout & Guest Folios */}
+          <Card
+            title="Front Desk & Guest Folios"
+            subtitle="Check-in, checkout, extra room/meal charges, and folio balance verification"
+          >
+            <div className="divide-y divide-line text-xs">
+              {nestyoBookings.map((b) => {
+                const extras = folioExtras[b.id] ?? [];
+                const extrasTotal = extras.reduce((s, e) => s + e.amount, 0);
+                const folioTotal = b.value + extrasTotal;
+                const paidAmount =
+                  b.paymentStatus === "Paid in Full"
+                    ? folioTotal
+                    : b.paymentStatus === "Deposit Paid"
+                    ? Math.round(b.value * 0.4)
+                    : 0;
+                const balanceDue = Math.max(0, folioTotal - paidAmount);
+
+                return (
+                  <div
+                    key={b.id}
+                    className="py-3.5 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-semibold text-basalt">
+                          {b.reference}
+                        </span>
+                        <span className="font-medium text-basalt">
+                          {b.customerName}
+                        </span>
+                        <StatusBadge label={b.fulfilmentStatus} />
+                        <StatusBadge label={b.paymentStatus} />
+                      </div>
+                      <p className="text-muted mt-1">
+                        {b.productName} · {formatShortDate(b.checkIn)} →{" "}
+                        {formatShortDate(b.checkOut)}
+                      </p>
+                      <p className="text-muted mt-0.5 tabular-nums">
+                        Room: {inr(b.value)}
+                        {extrasTotal > 0 ? ` + Extras: ${inr(extrasTotal)}` : ""} ·
+                        Total Folio:{" "}
+                        <strong className="text-basalt">{inr(folioTotal)}</strong> ·
+                        Balance Due:{" "}
+                        <strong
+                          className={
+                            balanceDue > 0 ? "text-warn" : "text-ok"
+                          }
+                        >
+                          {inr(balanceDue)}
+                        </strong>
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          addFolioExtra(b.id, "Fireplace & Heater", 850)
+                        }
+                        className="rounded-[6px] border border-line bg-canvas px-2.5 py-1 text-[11px] font-medium text-basalt hover:bg-line/50 cursor-pointer"
+                      >
+                        + ₹850 Heater
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          addFolioExtra(b.id, "Dinner & Breakfast", 1200)
+                        }
+                        className="rounded-[6px] border border-line bg-canvas px-2.5 py-1 text-[11px] font-medium text-basalt hover:bg-line/50 cursor-pointer"
+                      >
+                        + ₹1,200 Meals
+                      </button>
+                      {b.fulfilmentStatus !== "In progress" &&
+                      b.fulfilmentStatus !== "Completed" ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateBooking(b.id, {
+                              fulfilmentStatus: "In progress",
+                              nextAction: "Guest checked in",
+                            });
+                            pushToast(`${b.customerName} checked in.`, "success");
+                          }}
+                          className="rounded-[6px] bg-basalt px-2.5 py-1 text-[11px] font-medium text-surface cursor-pointer"
+                        >
+                          Check In
+                        </button>
+                      ) : b.fulfilmentStatus === "In progress" ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateBooking(b.id, {
+                              fulfilmentStatus: "Completed",
+                              nextAction: "Checked out",
+                            });
+                            pushToast(`${b.customerName} checked out.`, "success");
+                          }}
+                          className="rounded-[6px] bg-ok px-2.5 py-1 text-[11px] font-medium text-white cursor-pointer"
+                        >
+                          Check Out
+                        </button>
+                      ) : null}
+                      {balanceDue > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateBooking(b.id, {
+                              paymentStatus: "Paid in Full",
+                            });
+                            pushToast(
+                              `Folio ${b.reference} marked Paid in Full.`,
+                              "success"
+                            );
+                          }}
+                          className="rounded-[6px] border border-ok/40 bg-ok-soft px-2.5 py-1 text-[11px] font-medium text-ok cursor-pointer"
+                        >
+                          Mark Paid
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Card
             title="Housekeeping Board"
             subtitle="Clean, Dirty, Inspected, and Maintenance states"
@@ -439,6 +579,7 @@ export function NestyoWorkspaceView() {
               ))}
             </div>
           </Card>
+          </div>
         </div>
       )}
 

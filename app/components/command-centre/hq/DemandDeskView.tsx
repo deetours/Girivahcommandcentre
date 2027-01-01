@@ -24,6 +24,7 @@ import { DataTable, type ColumnDef } from "../ui/DataTable";
 import { Drawer } from "../ui/Drawer";
 import { Card, KpiCard, SectionHeader } from "../ui/KpiCard";
 import { Modal } from "../ui/Modal";
+import { QuoteBuilderModal } from "../shared/QuoteBuilderModal";
 
 const LEAD_STATUSES: LeadStatus[] = [
   "New",
@@ -57,6 +58,7 @@ export function DemandDeskView() {
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [quoteOpen, setQuoteOpen] = useState(false);
 
   const [lostModalLead, setLostModalLead] = useState<Lead | null>(null);
   const [lostReason, setLostReason] = useState<LostReason>("No availability");
@@ -238,6 +240,65 @@ export function DemandDeskView() {
         />
       </div>
 
+      {/* P6C: Revenue Leakage & Follow-ups */}
+      <Card
+        title="Where you're losing business"
+        subtitle="Click any metric to filter the matching leads below (opportunity value is potential revenue, not confirmed earnings)"
+      >
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <button
+            type="button"
+            onClick={() => setStatusFilter("New")}
+            className="rounded-[8px] border border-line bg-canvas p-3 text-left hover:border-mineral cursor-pointer"
+          >
+            <p className="text-[11px] text-muted">Unanswered enquiries</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-basalt">
+              {state.leads.filter((l) => l.status === "New").length}
+            </p>
+            <p className="text-[10px] text-muted mt-0.5">Filter: New</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("Follow-up")}
+            className="rounded-[8px] border border-line bg-canvas p-3 text-left hover:border-mineral cursor-pointer"
+          >
+            <p className="text-[11px] text-muted">Follow-ups due</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-warn">
+              {
+                state.leads.filter(
+                  (l) => l.status === "Follow-up" || l.status === "Contacted"
+                ).length
+              }
+            </p>
+            <p className="text-[10px] text-muted mt-0.5">Filter: Follow-up</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("Quote Sent")}
+            className="rounded-[8px] border border-line bg-canvas p-3 text-left hover:border-mineral cursor-pointer"
+          >
+            <p className="text-[11px] text-muted">Quotes awaiting response</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-basalt">
+              {state.leads.filter((l) => l.status === "Quote Sent").length}
+            </p>
+            <p className="text-[10px] text-muted mt-0.5">Filter: Quote Sent</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("Lost")}
+            className="rounded-[8px] border border-line bg-canvas p-3 text-left hover:border-mineral cursor-pointer"
+          >
+            <p className="text-[11px] text-muted">Lost opportunities</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-oxidised">
+              {lostLeads.length}
+            </p>
+            <p className="text-[10px] text-muted mt-0.5">
+              Top reason: {lostLeads[0]?.lostReason ?? "No availability"}
+            </p>
+          </button>
+        </div>
+      </Card>
+
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-line bg-surface p-3">
         <div className="relative flex-1 min-w-[200px]">
@@ -334,12 +395,21 @@ export function DemandDeskView() {
       >
         {selectedLead ? (
           <div className="space-y-5 text-xs">
-            <div className="flex flex-wrap gap-2">
-              <StatusBadge label={selectedLead.status} />
-              <StatusBadge label={selectedLead.priority} />
-              {selectedLead.lostReason ? (
-                <StatusBadge label={`Lost: ${selectedLead.lostReason}`} tone="red" />
-              ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                <StatusBadge label={selectedLead.status} />
+                <StatusBadge label={selectedLead.priority} />
+                {selectedLead.lostReason ? (
+                  <StatusBadge label={`Lost: ${selectedLead.lostReason}`} tone="red" />
+                ) : null}
+              </div>
+              <button
+                type="button"
+                onClick={() => setQuoteOpen(true)}
+                className="rounded-[8px] bg-basalt px-3 py-1.5 text-[11px] font-medium text-surface hover:bg-basalt/90 cursor-pointer"
+              >
+                Create Quote
+              </button>
             </div>
 
             <div className="space-y-2">
@@ -691,6 +761,12 @@ export function DemandDeskView() {
           </div>
         </form>
       </Modal>
+      <QuoteBuilderModal
+        open={quoteOpen}
+        onClose={() => setQuoteOpen(false)}
+        initialCustomerName={selectedLead?.customerName}
+        initialLeadId={selectedLead?.id}
+      />
     </div>
   );
 }

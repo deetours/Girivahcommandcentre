@@ -463,6 +463,20 @@ export interface TravellerTask {
   completed: boolean;
 }
 
+export interface NetworkReferral {
+  id: string;
+  reference: string;
+  fromPartnerName: string;
+  toPartnerId: string;
+  toPartnerName: string;
+  customerName: string;
+  destination: string;
+  productType: ProductCategory;
+  status: "Sent" | "Accepted" | "Declined" | "Booked";
+  estimatedValue: number;
+  createdAt: string;
+}
+
 export interface ToastMessage {
   id: string;
   tone: "info" | "success" | "warn" | "error";
@@ -498,5 +512,7 @@ export interface CommandCentreState {
   agents: AiAgent[];
   actionQueue: ActionQueueItem[];
   travellerTasks: TravellerTask[];
+  referrals: NetworkReferral[];
+  savedListingIds: string[];
   toasts: ToastMessage[];
 }

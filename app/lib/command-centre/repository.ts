@@ -561,6 +561,60 @@ export function toggleTravellerTask(id: string) {
   });
 }
 
+export function toggleSavedListing(listingId: string) {
+  ensureInit();
+  const exists = state.savedListingIds.includes(listingId);
+  const next = exists
+    ? state.savedListingIds.filter((x) => x !== listingId)
+    : [...state.savedListingIds, listingId];
+  commit({ ...state, savedListingIds: next });
+  pushToast(
+    exists ? "Removed from saved places." : "Saved to your trip ideas.",
+    "info"
+  );
+}
+
+export function createDemoReferral(input: {
+  fromPartnerName: string;
+  toPartnerId: string;
+  customerName: string;
+  destination: string;
+  productType: ProductCategory;
+  estimatedValue: number;
+}) {
+  ensureInit();
+  const toPartner = state.partners.find((p) => p.id === input.toPartnerId);
+  const referral = {
+    id: makeId("ref"),
+    reference: `REF-${905 + state.referrals.length}`,
+    fromPartnerName: input.fromPartnerName,
+    toPartnerId: input.toPartnerId,
+    toPartnerName: toPartner?.name ?? "Girivah Partner",
+    customerName: input.customerName.trim(),
+    destination: input.destination.trim(),
+    productType: input.productType,
+    status: "Sent" as const,
+    estimatedValue: input.estimatedValue,
+    createdAt: "2027-01-01",
+  };
+  commit({ ...state, referrals: [referral, ...state.referrals] });
+  pushToast(`Referral ${referral.reference} sent to ${referral.toPartnerName}.`, "success");
+}
+
+export function updatePartnerProfile(
+  partnerId: string,
+  patch: Partial<Pick<Partner, "name" | "destination" | "serviceArea" | "contactOwner" | "phone">>
+) {
+  ensureInit();
+  commit({
+    ...state,
+    partners: state.partners.map((p) =>
+      p.id === partnerId ? { ...p, ...patch } : p
+    ),
+  });
+  pushToast("Partner business profile updated locally.", "success");
+}
+
 export function resetCommandCentreDemo() {
   state = buildInitialCommandCentreState();
   persist(state);

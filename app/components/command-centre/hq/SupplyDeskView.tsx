@@ -22,6 +22,7 @@ import { DataTable, type ColumnDef } from "../ui/DataTable";
 import { Drawer } from "../ui/Drawer";
 import { Card, KpiCard, SectionHeader } from "../ui/KpiCard";
 import { Modal } from "../ui/Modal";
+import { PartnerRegistrationModal } from "../shared/PartnerRegistrationModal";
 
 const PARTNER_STATUSES: PartnerStatus[] = [
   "Identified",
@@ -50,6 +51,7 @@ export function SupplyDeskView() {
   const [ecoFilter, setEcoFilter] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [registerOpen, setRegisterOpen] = useState(false);
+  const [selfServeOpen, setSelfServeOpen] = useState(false);
 
   const [name, setName] = useState("");
   const [category, setCategory] = useState<PartnerCategory>("Homestay");
@@ -183,14 +185,23 @@ export function SupplyDeskView() {
         title="Supply desk & Partner Acquisition"
         subtitle="Partner CRM, acquisition pipeline, document verification, and commercial agreements"
         actions={
-          <button
-            type="button"
-            onClick={() => setRegisterOpen(true)}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] bg-basalt px-3.5 py-1.5 text-xs font-medium text-surface hover:bg-basalt/90 cursor-pointer"
-          >
-            <CcIcon name="plus" className="w-3.5 h-3.5" />
-            <span>Register partner</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSelfServeOpen(true)}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] border border-line bg-surface px-3.5 py-1.5 text-xs font-medium text-basalt hover:bg-canvas cursor-pointer"
+            >
+              <span>Self-serve onboarding</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRegisterOpen(true)}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] bg-basalt px-3.5 py-1.5 text-xs font-medium text-surface hover:bg-basalt/90 cursor-pointer"
+            >
+              <CcIcon name="plus" className="w-3.5 h-3.5" />
+              <span>Register partner</span>
+            </button>
+          </div>
         }
       />
 
@@ -537,6 +548,10 @@ export function SupplyDeskView() {
           </div>
         </form>
       </Modal>
+      <PartnerRegistrationModal
+        open={selfServeOpen}
+        onClose={() => setSelfServeOpen(false)}
+      />
     </div>
   );
 }

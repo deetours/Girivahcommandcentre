@@ -23,6 +23,7 @@ export type HqSectionId =
 
 export type PartnerSectionId =
   | "today"
+  | "calendar"
   | "leads-inbox"
   | "bookings"
   | "availability"
@@ -508,6 +509,37 @@ export interface NetworkReferral {
   createdAt: string;
 }
 
+export interface QuoteItem {
+  id: string;
+  label: string;
+  category: ProductCategory;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface Quote {
+  id: string;
+  reference: string;
+  leadId?: string;
+  customerId: string;
+  customerName: string;
+  destination: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  mealPlan: string;
+  items: QuoteItem[];
+  discount: number;
+  taxes: number;
+  total: number;
+  inclusions: string;
+  cancellationTerms: string;
+  validUntil: string;
+  version: number;
+  status: "Draft" | "Sent" | "Accepted" | "Expired";
+  createdAt: string;
+}
+
 export interface ToastMessage {
   id: string;
   tone: "info" | "success" | "warn" | "error";
@@ -546,6 +578,7 @@ export interface CommandCentreState {
   housekeeping: HousekeepingUnit[];
   guestRequests: GuestServiceRequest[];
   travellerMessages: { id: string; sender: string; body: string; timestamp: string }[];
+  quotes: Quote[];
   referrals: NetworkReferral[];
   savedListingIds: string[];
   toasts: ToastMessage[];

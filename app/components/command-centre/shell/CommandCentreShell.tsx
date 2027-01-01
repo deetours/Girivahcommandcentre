@@ -68,46 +68,26 @@ const HQ_NAV_GROUPS: {
 function getPartnerNav(
   persona: PartnerPersonaType
 ): { id: PartnerSectionId; label: string; icon: CcIconName }[] {
-  if (persona === "hotel") {
-    return [
-      { id: "today", label: "Today", icon: "overview" },
-      { id: "leads-inbox", label: "Leads & guest inbox", icon: "inbox" },
-      { id: "bookings", label: "Reservations", icon: "bookings" },
-      { id: "availability", label: "Room availability", icon: "calendar" },
-      { id: "daily-ops", label: "Housekeeping & requests", icon: "tasks" },
-      { id: "products-offers", label: "Rooms & rates", icon: "nestyo" },
-      { id: "revenue-payouts", label: "Revenue & payouts", icon: "finance" },
-      { id: "referrals", label: "Network referrals", icon: "growth" },
-      { id: "ai-integrations", label: "AI & channels", icon: "ai" },
-      { id: "my-business", label: "Property profile", icon: "supply" },
-      { id: "settings", label: "Settings", icon: "settings" },
-    ];
-  }
-  if (persona === "trek") {
-    return [
-      { id: "today", label: "Today", icon: "overview" },
-      { id: "leads-inbox", label: "Enquiries & leads", icon: "inbox" },
-      { id: "bookings", label: "Trek bookings", icon: "bookings" },
-      { id: "availability", label: "Departures & seats", icon: "calendar" },
-      { id: "daily-ops", label: "Guides, waivers & ops", icon: "tasks" },
-      { id: "products-offers", label: "Experiences & manifests", icon: "trailo" },
-      { id: "revenue-payouts", label: "Revenue & payouts", icon: "finance" },
-      { id: "referrals", label: "Network referrals", icon: "growth" },
-      { id: "my-business", label: "Operator profile", icon: "supply" },
-      { id: "settings", label: "Settings", icon: "settings" },
-    ];
-  }
+  const calendarLabel =
+    persona === "hotel"
+      ? "Calendar"
+      : persona === "trek"
+      ? "Departures"
+      : "Schedule";
+  const listingsLabel =
+    persona === "hotel"
+      ? "Listings"
+      : persona === "trek"
+      ? "Experiences"
+      : "Fleet";
+
   return [
     { id: "today", label: "Today", icon: "overview" },
-    { id: "leads-inbox", label: "Trip requests", icon: "inbox" },
-    { id: "bookings", label: "Confirmed trips", icon: "bookings" },
-    { id: "availability", label: "Drivers & fleet availability", icon: "calendar" },
-    { id: "daily-ops", label: "Vehicle & doc checks", icon: "tasks" },
-    { id: "products-offers", label: "Dispatch board", icon: "rido" },
-    { id: "revenue-payouts", label: "Trips & settlements", icon: "finance" },
-    { id: "referrals", label: "Network referrals", icon: "growth" },
-    { id: "my-business", label: "Fleet profile", icon: "supply" },
-    { id: "settings", label: "Settings", icon: "settings" },
+    { id: "calendar", label: calendarLabel, icon: "calendar" },
+    { id: "leads-inbox", label: "Messages", icon: "inbox" },
+    { id: "bookings", label: "Bookings", icon: "bookings" },
+    { id: "products-offers", label: listingsLabel, icon: "nestyo" },
+    { id: "revenue-payouts", label: "More", icon: "settings" },
   ];
 }
 

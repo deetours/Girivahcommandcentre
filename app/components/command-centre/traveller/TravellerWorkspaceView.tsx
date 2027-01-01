@@ -72,78 +72,124 @@ export function TravellerWorkspaceView() {
 
       {/* 1. TODAY */}
       {state.travellerSection === "today" && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <Card
-            title="My Trip Itinerary (Stay · Experience · Transfer)"
-            subtitle="All components linked to your Dalhousie Weekend booking"
-            className="lg:col-span-7"
-          >
-            <div className="space-y-3 text-xs">
-              {myBookings.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => setSelectedBooking(b)}
-                  className="w-full rounded-[8px] border border-line bg-canvas p-3.5 flex flex-wrap items-center justify-between gap-3 text-left hover:border-mineral cursor-pointer"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-semibold text-basalt">
-                        {b.category}
-                      </span>
-                      <StatusBadge label={b.fulfilmentStatus} />
-                    </div>
-                    <p className="mt-1 text-sm font-medium text-basalt">
-                      {b.productName}
-                    </p>
-                    <p className="text-muted">
-                      {b.supplierName} · {formatShortDate(b.checkIn)}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-mono font-semibold text-basalt">
-                      {inr(b.value)}
-                    </p>
-                    <p className="text-[11px] text-muted">{b.paymentStatus}</p>
-                  </div>
-                </button>
-              ))}
+        <div className="space-y-5">
+          {openTasks > 0 && (
+            <div className="rounded-[10px] border border-warn/40 bg-warn-soft p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-basalt">
+                  Before you travel · {openTasks} item{openTasks === 1 ? "" : "s"} pending
+                </p>
+                <p className="text-xs text-muted">
+                  Complete your ID check-in and arrival details before 3 January 2027
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTravellerSection("tasks-docs")}
+                className="rounded-[8px] bg-basalt px-4 py-2 text-xs font-medium text-surface hover:bg-basalt/90 cursor-pointer"
+              >
+                Open checklist
+              </button>
             </div>
-          </Card>
+          )}
 
-          <Card
-            title="Next Actions Before Arrival"
-            subtitle="Complete before 3 Jan 2027"
-            className="lg:col-span-5"
-          >
-            <div className="divide-y divide-line text-xs">
-              {state.travellerTasks.map((t) => (
-                <label
-                  key={t.id}
-                  className="flex items-start gap-3 py-3 first:pt-0 last:pb-0 cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    checked={t.completed}
-                    onChange={() => toggleTravellerTask(t.id)}
-                    className="mt-0.5 h-4 w-4 accent-basalt cursor-pointer"
-                  />
-                  <div className="flex-1">
-                    <p
-                      className={`font-medium ${
-                        t.completed ? "line-through text-muted" : "text-basalt"
-                      }`}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <Card
+              title="Your itinerary"
+              subtitle="Connected stay, transfer, and guided experience for Dalhousie (3–5 Jan 2027)"
+              className="lg:col-span-7"
+            >
+              <div className="space-y-3 text-xs">
+                {myBookings.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setSelectedBooking(b)}
+                    className="w-full rounded-[8px] border border-line bg-canvas p-3.5 flex flex-wrap items-center justify-between gap-3 text-left hover:border-mineral cursor-pointer"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-surface px-2 py-0.5 text-[10px] font-semibold text-basalt border border-line">
+                          {b.category === "Nestyo"
+                            ? "Check in to your stay"
+                            : b.category === "Rido"
+                            ? "Pathankot transfer"
+                            : "Guided mountain experience"}
+                        </span>
+                        <StatusBadge label={b.fulfilmentStatus} />
+                      </div>
+                      <p className="mt-1.5 text-sm font-medium text-basalt">
+                        {b.productName}
+                      </p>
+                      <p className="text-muted">
+                        {b.supplierName} · {formatShortDate(b.checkIn)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-semibold tabular-nums text-basalt">
+                        {inr(b.value)}
+                      </p>
+                      <p className="text-[11px] text-muted">{b.paymentStatus}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </Card>
+
+            <div className="lg:col-span-5 space-y-4">
+              <Card
+                title="Before you travel"
+                subtitle="Complete before 3 Jan 2027"
+              >
+                <div className="divide-y divide-line text-xs">
+                  {state.travellerTasks.map((t) => (
+                    <label
+                      key={t.id}
+                      className="flex items-start gap-3 py-3 first:pt-0 last:pb-0 cursor-pointer"
                     >
-                      {t.title}
-                    </p>
-                    <p className="text-[11px] text-muted">
-                      {t.category} · {t.dueLabel}
-                    </p>
-                  </div>
-                </label>
-              ))}
+                      <input
+                        type="checkbox"
+                        checked={t.completed}
+                        onChange={() => toggleTravellerTask(t.id)}
+                        className="mt-0.5 h-4 w-4 accent-basalt cursor-pointer"
+                      />
+                      <div className="flex-1">
+                        <p
+                          className={`font-medium ${
+                            t.completed ? "line-through text-muted" : "text-basalt"
+                          }`}
+                        >
+                          {t.title}
+                        </p>
+                        <p className="text-[11px] text-muted">
+                          {t.category} · {t.dueLabel}
+                        </p>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </Card>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setTravellerSection("payments")}
+                  className="rounded-[10px] border border-line bg-surface p-3 text-left text-xs hover:border-mineral cursor-pointer"
+                >
+                  <p className="font-semibold text-basalt">Payments</p>
+                  <p className="text-muted mt-0.5">Receipts & balance</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTravellerSection("messages-support")}
+                  className="rounded-[10px] border border-line bg-surface p-3 text-left text-xs hover:border-mineral cursor-pointer"
+                >
+                  <p className="font-semibold text-basalt">Support</p>
+                  <p className="text-muted mt-0.5">Message trip desk</p>
+                </button>
+              </div>
             </div>
-          </Card>
+          </div>
         </div>
       )}
 

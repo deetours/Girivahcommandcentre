@@ -17,6 +17,7 @@ import {
 import type { BookingStatus, ProductCategory } from "@/app/lib/command-centre/types";
 import { DemoTag, StatusBadge } from "../ui/Badge";
 import { Card, KpiCard, SectionHeader } from "../ui/KpiCard";
+import { UnifiedCalendarView } from "../shared/UnifiedCalendarView";
 
 export function PartnerWorkspaceView() {
   const state = useCommandCentre();
@@ -65,145 +66,278 @@ export function PartnerWorkspaceView() {
     );
   }
 
+  const isToday = state.partnerSection === "today";
+  const openLeads = scopedLeads.filter(
+    (l) => l.status !== "Won" && l.status !== "Lost"
+  );
+  const arrivalsCount = scopedBookings.filter(
+    (b) => b.fulfilmentStatus === "Confirmed" || b.fulfilmentStatus === "Awaiting supplier"
+  ).length;
+  const availableUnits =
+    state.partnerPersona === "hotel"
+      ? state.rooms.filter((r) => r.propertyId === "prop-offthetrail").length
+      : state.partnerPersona === "trek"
+      ? state.departures.reduce((s, d) => s + (d.capacity - d.seatsBooked), 0)
+      : state.vehicles.filter((v) => v.inspectionStatus === "Passed").length;
+  const ownerFirstName = partner.contactOwner.split(" ")[0] || partner.contactOwner;
+  const isMoreSection = [
+    "revenue-payouts",
+    "referrals",
+    "my-business",
+    "ai-integrations",
+  ].includes(state.partnerSection);
+
   return (
     <div className="space-y-6">
       <SectionHeader
-        title={`${partner.name} · Partner Workspace`}
-        subtitle={`${partner.category} (${partner.ecosystem}) · ${partner.destination} · Scoped demo view (not authentication)`}
+        title={
+          isToday
+            ? `Good morning, ${ownerFirstName}`
+            : `${partner.name} · Partner Workspace`
+        }
+        subtitle={
+          isToday
+            ? `Saturday, 2 January · ${partner.name} · ${partner.destination}`
+            : `${partner.category} (${partner.ecosystem}) · ${partner.destination} · Scoped demo view (not authentication)`
+        }
         actions={
           <DemoTag label={`SCENARIO: ${state.partnerPersona.toUpperCase()}`} />
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <KpiCard
-          label="My leads"
-          value={String(scopedLeads.length)}
-          onClick={() => setPartnerSection("leads-inbox")}
-        />
-        <KpiCard
-          label="My bookings"
-          value={String(scopedBookings.length)}
-          onClick={() => setPartnerSection("bookings")}
-        />
-        <KpiCard
-          label="Pending payout"
-          value={inr(pendingPayout)}
-          tone="accent"
-          onClick={() => setPartnerSection("revenue-payouts")}
-        />
-        <KpiCard
-          label="Open tasks"
-          value={String(partner.outstandingTasks.length)}
-          onClick={() => setPartnerSection("daily-ops")}
-        />
-        <KpiCard
-          label="Avg response"
-          value={partner.avgResponseTime}
-          onClick={() => setPartnerSection("my-business")}
-        />
-      </div>
+      {!isToday && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <KpiCard
+            label="My leads"
+            value={String(scopedLeads.length)}
+            onClick={() => setPartnerSection("leads-inbox")}
+          />
+          <KpiCard
+            label="My bookings"
+            value={String(scopedBookings.length)}
+            onClick={() => setPartnerSection("bookings")}
+          />
+          <KpiCard
+            label="Pending payout"
+            value={inr(pendingPayout)}
+            tone="accent"
+            onClick={() => setPartnerSection("revenue-payouts")}
+          />
+          <KpiCard
+            label="Open tasks"
+            value={String(partner.outstandingTasks.length)}
+            onClick={() => setPartnerSection("daily-ops")}
+          />
+          <KpiCard
+            label="Avg response"
+            value={partner.avgResponseTime}
+            onClick={() => setPartnerSection("my-business")}
+          />
+        </div>
+      )}
 
       {/* 1. TODAY */}
       {state.partnerSection === "today" && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <Card
-            title="Top Priority · Leads Needing Action"
-            subtitle="Respond quickly to keep your partner response score high"
-            className="lg:col-span-7"
-          >
-            <div className="divide-y divide-line text-xs">
-              {scopedLeads.length === 0 ? (
-                <p className="py-4 text-muted">No leads currently assigned.</p>
-              ) : (
-                scopedLeads.map((l) => (
-                  <div
-                    key={l.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-basalt">
-                          {l.customerName}
-                        </span>
-                        <StatusBadge label={l.status} />
-                      </div>
-                      <p className="mt-0.5 text-muted">
-                        {l.productInterest} · {l.requestedDates} ·{" "}
-                        {inr(l.estimatedValue)}
-                      </p>
-                    </div>
-                    <div className="flex gap-1.5">
-                      {l.status !== "Won" && l.status !== "Lost" ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              updateLead(l.id, { status: "Matched" });
-                              pushToast(`Accepted ${l.reference}.`, "success");
-                            }}
-                            className="rounded-[6px] bg-ok px-2.5 py-1 text-[11px] font-medium text-white cursor-pointer"
-                          >
-                            Accept
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              updateLead(l.id, {
-                                status: "Lost",
-                                lostReason: "Supplier declined",
-                              });
-                              pushToast(`Declined ${l.reference}.`, "warn");
-                            }}
-                            className="rounded-[6px] border border-line bg-canvas px-2.5 py-1 text-[11px] text-basalt cursor-pointer"
-                          >
-                            Decline
-                          </button>
-                        </>
-                      ) : (
-                        <span className="font-mono text-[11px] text-muted">
-                          Closed ({l.status})
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
+        <div className="space-y-5">
+          {/* Priority Banner */}
+          <div className="rounded-[10px] border border-mineral/40 bg-surface p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-mineral-soft text-xs font-semibold tabular-nums text-basalt">
+                {openLeads.length}
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-basalt">
+                  {openLeads.length > 0
+                    ? `${openLeads.length} enquir${openLeads.length === 1 ? "y needs" : "ies need"} a reply`
+                    : "All guest enquiries are up to date"}
+                </p>
+                <p className="text-xs text-muted">
+                  Quick replies keep your {partner.avgResponseTime} response time and boost conversion
+                </p>
+              </div>
             </div>
-          </Card>
+            <button
+              type="button"
+              onClick={() => setPartnerSection("leads-inbox")}
+              className="rounded-[8px] bg-basalt px-4 py-2 text-xs font-medium text-surface hover:bg-basalt/90 cursor-pointer"
+            >
+              Review enquiries
+            </button>
+          </div>
 
-          <Card
-            title="Upcoming Arrivals / Departures & Tasks"
-            subtitle="Today's operational checklist"
-            className="lg:col-span-5"
-          >
-            <div className="space-y-3 text-xs">
-              {scopedBookings.slice(0, 3).map((b) => (
-                <div
-                  key={b.id}
-                  className="rounded-[8px] border border-line bg-canvas p-3 flex items-center justify-between"
-                >
-                  <div>
-                    <p className="font-medium text-basalt">
-                      {b.customerName} ({b.reference})
-                    </p>
-                    <p className="text-muted">
-                      {formatShortDate(b.checkIn)} · {b.productName}
-                    </p>
-                  </div>
-                  <StatusBadge label={b.fulfilmentStatus} />
+          {/* Your business today */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => setPartnerSection("bookings")}
+              className="rounded-[10px] border border-line bg-surface p-4 text-left hover:border-mineral cursor-pointer"
+            >
+              <p className="text-xs text-muted">
+                {state.partnerPersona === "hotel"
+                  ? "Arrivals & upcoming"
+                  : state.partnerPersona === "trek"
+                  ? "Active departures"
+                  : "Scheduled trips"}
+              </p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-basalt">
+                {arrivalsCount}
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPartnerSection("calendar")}
+              className="rounded-[10px] border border-line bg-surface p-4 text-left hover:border-mineral cursor-pointer"
+            >
+              <p className="text-xs text-muted">
+                {state.partnerPersona === "hotel"
+                  ? "Rooms available"
+                  : state.partnerPersona === "trek"
+                  ? "Seats open"
+                  : "Vehicles active"}
+              </p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-basalt">
+                {availableUnits}
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPartnerSection("revenue-payouts")}
+              className="rounded-[10px] border border-line bg-surface p-4 text-left hover:border-mineral cursor-pointer"
+            >
+              <p className="text-xs text-muted">Pending payout</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-basalt">
+                {inr(pendingPayout)}
+              </p>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* Upcoming Guests */}
+            <Card
+              title="Upcoming guests"
+              subtitle="Confirmed & pending bookings for your business"
+              className="lg:col-span-7"
+            >
+              <div className="divide-y divide-line text-xs">
+                {scopedBookings.length === 0 ? (
+                  <p className="py-4 text-muted">No upcoming bookings yet.</p>
+                ) : (
+                  scopedBookings.slice(0, 4).map((b) => {
+                    const initials = b.customerName
+                      .split(" ")
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((p) => p[0]?.toUpperCase() ?? "")
+                      .join("");
+                    return (
+                      <div
+                        key={b.id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-mineral-soft text-[11px] font-semibold text-basalt">
+                            {initials}
+                          </span>
+                          <div>
+                            <p className="font-medium text-basalt">
+                              {b.customerName}
+                            </p>
+                            <p className="text-muted">
+                              {formatShortDate(b.checkIn)} · {b.productName}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-semibold tabular-nums text-basalt">
+                            {inr(b.value)}
+                          </span>
+                          <StatusBadge label={b.fulfilmentStatus} />
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </Card>
+
+            {/* Right column: Checklist & Local Cross-sell */}
+            <div className="lg:col-span-5 space-y-4">
+              <Card
+                title="Today's checklist"
+                subtitle="Quick operational items"
+              >
+                <div className="space-y-2.5 text-xs">
+                  {partner.outstandingTasks.map((t, i) => (
+                    <div
+                      key={i}
+                      className="rounded-[8px] border border-warn/30 bg-warn-soft p-3 text-warn"
+                    >
+                      {t}
+                    </div>
+                  ))}
+                  {scopedLeads.slice(0, 2).map((l) => (
+                    <div
+                      key={l.id}
+                      className="rounded-[8px] border border-line bg-canvas p-3 flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <p className="font-medium text-basalt">
+                          {l.customerName} · {l.requestedDates}
+                        </p>
+                        <p className="text-muted">{l.productInterest}</p>
+                      </div>
+                      <StatusBadge label={l.status} />
+                    </div>
+                  ))}
                 </div>
-              ))}
-              {partner.outstandingTasks.map((t, i) => (
-                <div
-                  key={i}
-                  className="rounded-[8px] border border-warn/30 bg-warn-soft p-3 text-warn"
+              </Card>
+
+              <div className="rounded-[10px] border border-line bg-surface p-4 space-y-2">
+                <p className="text-xs font-semibold text-basalt">
+                  Earn more this month
+                </p>
+                <p className="text-xs text-muted">
+                  Refer arriving guests for local Dalhousie walks or Pathankot
+                  transfers and earn network referral commission.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPartnerSection("referrals")}
+                  className="mt-1 inline-flex rounded-[8px] border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-basalt hover:bg-line/40 cursor-pointer"
                 >
-                  Task: {t}
-                </div>
-              ))}
+                  Open network referrals
+                </button>
+              </div>
             </div>
-          </Card>
+          </div>
+        </div>
+      )}
+
+      {/* CALENDAR / AVAILABILITY MATRIX */}
+      {state.partnerSection === "calendar" && <UnifiedCalendarView />}
+
+      {/* MORE SECONDARY SUB-TABS */}
+      {isMoreSection && (
+        <div className="flex flex-wrap gap-1.5 border-b border-line pb-3">
+          {[
+            { id: "revenue-payouts" as const, label: "Earnings & Payouts" },
+            { id: "referrals" as const, label: "Network Referrals" },
+            { id: "my-business" as const, label: "Business Profile" },
+            { id: "ai-integrations" as const, label: "AI & Channels" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setPartnerSection(tab.id)}
+              className={`rounded-[8px] px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                state.partnerSection === tab.id
+                  ? "bg-basalt text-surface"
+                  : "border border-line bg-surface text-muted hover:text-basalt"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       )}
 

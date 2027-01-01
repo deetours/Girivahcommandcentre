@@ -24,6 +24,7 @@ import type {
   PeriodKey,
   ProductCategory,
   ChannelName,
+  Quote,
   RoomType,
   SubscriptionPlan,
   ToastMessage,
@@ -109,6 +110,7 @@ function ensureInit() {
           travellerMessages: Array.isArray(parsed.travellerMessages)
             ? parsed.travellerMessages
             : fresh.travellerMessages,
+          quotes: Array.isArray(parsed.quotes) ? parsed.quotes : fresh.quotes,
           toasts: [],
         };
         return;
@@ -927,6 +929,80 @@ export function updateTripStatus(
     ),
   });
   pushToast(`Trip status updated to ${dispatchStatus}.`, "info");
+}
+
+/* Phase P6B: Quote Builder */
+export function createDemoQuote(input: {
+  leadId?: string;
+  customerId: string;
+  customerName: string;
+  destination: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  mealPlan: string;
+  items: Quote["items"];
+  discount: number;
+  taxes: number;
+  inclusions: string;
+  cancellationTerms: string;
+  validUntil: string;
+  status: Quote["status"];
+}): Quote {
+  ensureInit();
+  const subtotal = input.items.reduce(
+    (s, it) => s + it.quantity * it.unitPrice,
+    0
+  );
+  const total = Math.max(0, subtotal - input.discount + input.taxes);
+  const quote: Quote = {
+    id: makeId("qt"),
+    reference: `QT-${302 + state.quotes.length}`,
+    leadId: input.leadId,
+    customerId: input.customerId,
+    customerName: input.customerName.trim(),
+    destination: input.destination.trim(),
+    checkIn: input.checkIn,
+    checkOut: input.checkOut,
+    guests: input.guests,
+    mealPlan: input.mealPlan,
+    items: input.items,
+    discount: input.discount,
+    taxes: input.taxes,
+    total,
+    inclusions: input.inclusions.trim(),
+    cancellationTerms: input.cancellationTerms.trim(),
+    validUntil: input.validUntil,
+    version: 1,
+    status: input.status,
+    createdAt: "2027-01-01",
+  };
+  commit({
+    ...state,
+    quotes: [quote, ...state.quotes],
+    leads: input.leadId
+      ? state.leads.map((l) =>
+          l.id === input.leadId
+            ? {
+                ...l,
+                status: input.status === "Sent" ? "Quote Sent" : l.status,
+                lastActivity: `Quote ${quote.reference} (${quote.status}) created`,
+              }
+            : l
+        )
+      : state.leads,
+  });
+  pushToast(`Quote ${quote.reference} saved (${quote.status}).`, "success");
+  return quote;
+}
+
+export function updateQuoteStatus(id: string, status: Quote["status"]) {
+  ensureInit();
+  commit({
+    ...state,
+    quotes: state.quotes.map((q) => (q.id === id ? { ...q, status } : q)),
+  });
+  pushToast(`Quote marked ${status}.`, "info");
 }
 
 export function resetCommandCentreDemo() {

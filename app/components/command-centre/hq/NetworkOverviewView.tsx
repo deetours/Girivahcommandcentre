@@ -116,7 +116,7 @@ export function NetworkOverviewView() {
       header: "Value",
       align: "right",
       render: (b) => (
-        <span className="font-mono font-semibold tabular-nums text-basalt">
+        <span className="font-semibold tabular-nums text-basalt">
           {inr(b.value)}
         </span>
       ),

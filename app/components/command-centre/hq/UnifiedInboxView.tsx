@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { checkRoomConflict } from "@/app/lib/command-centre/availability";
 import {
   addSimulatedReply,
   setHqSection,
@@ -9,6 +10,7 @@ import {
 } from "@/app/lib/command-centre/repository";
 import { DemoTag, StatusBadge } from "../ui/Badge";
 import { SectionHeader } from "../ui/KpiCard";
+import { QuoteBuilderModal } from "../shared/QuoteBuilderModal";
 
 export function UnifiedInboxView() {
   const state = useCommandCentre();
@@ -18,6 +20,7 @@ export function UnifiedInboxView() {
   );
   const [draft, setDraft] = useState("");
   const [isInternalNote, setIsInternalNote] = useState(false);
+  const [quoteOpen, setQuoteOpen] = useState(false);
 
   const filtered = useMemo(
     () =>
@@ -33,6 +36,20 @@ export function UnifiedInboxView() {
   const thread = active
     ? state.messages.filter((m) => m.conversationId === active.id)
     : [];
+
+  const availabilityStatus = useMemo(() => {
+    const check = checkRoomConflict({
+      propertyId: "prop-offthetrail",
+      roomId: "rm-pine-suite",
+      checkIn: "2027-01-03",
+      checkOut: "2027-01-05",
+      bookings: state.bookings,
+      blockedDates: state.blockedDates,
+    });
+    return check.hasConflict
+      ? { available: false, label: check.reason ?? "Occupied on 3–5 Jan" }
+      : { available: true, label: "Pine Ridge Suite open (3–5 Jan)" };
+  }, [state.bookings, state.blockedDates]);
 
   function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -202,7 +219,15 @@ export function UnifiedInboxView() {
                 <p className="text-muted pt-1">Requirements</p>
                 <p className="text-basalt">{active.requirements}</p>
                 <p className="text-muted pt-1">Follow-up due</p>
-                <p className="font-mono text-basalt">{active.followUpDue}</p>
+                <p className="tabular-nums font-medium text-basalt">{active.followUpDue}</p>
+                <p className="text-muted pt-1">Live availability check</p>
+                <p
+                  className={`font-medium ${
+                    availabilityStatus.available ? "text-ok" : "text-warn"
+                  }`}
+                >
+                  {availabilityStatus.label}
+                </p>
               </div>
 
               <div>
@@ -230,6 +255,13 @@ export function UnifiedInboxView() {
               <div className="space-y-2 pt-2 border-t border-line">
                 <button
                   type="button"
+                  onClick={() => setQuoteOpen(true)}
+                  className="w-full rounded-[8px] bg-basalt px-3 py-2 text-xs font-medium text-surface hover:bg-basalt/90 cursor-pointer"
+                >
+                  Create Quote
+                </button>
+                <button
+                  type="button"
                   onClick={() =>
                     updateConversation(active.id, {
                       aiState: "Human Handled",
@@ -244,7 +276,7 @@ export function UnifiedInboxView() {
                   <button
                     type="button"
                     onClick={() => setHqSection("demand-desk")}
-                    className="w-full rounded-[8px] bg-basalt px-3 py-2 text-xs font-medium text-surface cursor-pointer"
+                    className="w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-xs font-medium text-basalt hover:bg-canvas cursor-pointer"
                   >
                     Open linked lead
                   </button>
@@ -254,6 +286,12 @@ export function UnifiedInboxView() {
           ) : null}
         </div>
       </div>
+      <QuoteBuilderModal
+        open={quoteOpen}
+        onClose={() => setQuoteOpen(false)}
+        initialCustomerName={active?.guestName}
+        initialLeadId={active?.linkedLeadId}
+      />
     </div>
   );
 }
